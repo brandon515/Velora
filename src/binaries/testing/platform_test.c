@@ -52,9 +52,27 @@ static void test_absolute_time_advances(void) {
   CHECK(t1 - t0 >= 0.015 && t1 - t0 < 1.0, "platform_get_absolute_time is in seconds");
 }
 
+// ADR 0003: the accessors refuse a platform_state that platform_startup never filled.
+static void test_native_window_before_startup(void) {
+  platform_state state = {0};
+  platform_native_window window = {0};
+  CHECK(platform_get_native_window(&state, &window) == FALSE,
+        "platform_get_native_window fails before platform_startup");
+}
+
+static void test_window_size_before_startup(void) {
+  platform_state state = {0};
+  u32 width = 7, height = 7;
+  CHECK(platform_get_window_size(&state, &width, &height) == FALSE,
+        "platform_get_window_size fails before platform_startup");
+  CHECK(width == 7 && height == 7, "platform_get_window_size leaves outputs untouched on failure");
+}
+
 void platform_test(void) {
   RUN_TEST(test_memory_helpers);
   RUN_TEST(test_allocate_and_reallocate);
+  RUN_TEST(test_native_window_before_startup);
+  RUN_TEST(test_window_size_before_startup);
   RUN_TEST(test_sleep_waits);
   RUN_TEST(test_absolute_time_advances);
 }
