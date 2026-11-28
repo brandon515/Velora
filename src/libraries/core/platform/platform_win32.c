@@ -6,7 +6,6 @@
 #include "core/logger.h"
 #include "core/event.h"
 #include "core/memory/vmemory.h"
-#include "render/velora_render.h"
 
 #include <stdio.h>
 #include <stdlib.h>
