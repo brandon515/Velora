@@ -214,7 +214,7 @@ void platform_console_write_error(const char* message, log_level color){
 f64 platform_get_absolute_time(){
   LARGE_INTEGER freq;
   QueryPerformanceFrequency(&freq);
-  clock_frequency = 1.0/(f64)freq.QuadPart;
+  f64 clock_frequency = 1.0/(f64)freq.QuadPart;
   LARGE_INTEGER now_time;
   QueryPerformanceCounter(&now_time);
   return (f64)now_time.QuadPart * clock_frequency;
