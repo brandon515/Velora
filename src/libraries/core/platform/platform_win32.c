@@ -6,7 +6,6 @@
 #include "core/logger.h"
 #include "core/event.h"
 #include "core/memory/vmemory.h"
-#include "render/velora_render.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,9 +17,6 @@ typedef struct windows_state{
   HINSTANCE instance;
   HWND window;
 } windows_state;
-
-static f64 clock_frequency;
-static LARGE_INTEGER start_time;
 
 LRESULT CALLBACK windows_message_handler(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 
@@ -93,11 +89,6 @@ i32 height){
   i32 show_window_command_flags = should_activate ? SW_SHOW : SW_SHOWNOACTIVATE;
 
   ShowWindow(wState->window, show_window_command_flags);
-
-  LARGE_INTEGER freq;
-  QueryPerformanceFrequency(&freq);
-  clock_frequency = 1.0/(f64)freq.QuadPart;
-  QueryPerformanceCounter(&start_time);
 
   return TRUE;
 }
@@ -221,6 +212,9 @@ void platform_console_write_error(const char* message, log_level color){
 }
 
 f64 platform_get_absolute_time(){
+  LARGE_INTEGER freq;
+  QueryPerformanceFrequency(&freq);
+  f64 clock_frequency = 1.0/(f64)freq.QuadPart;
   LARGE_INTEGER now_time;
   QueryPerformanceCounter(&now_time);
   return (f64)now_time.QuadPart * clock_frequency;

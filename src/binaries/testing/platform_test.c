@@ -35,7 +35,6 @@ static void test_allocate_and_reallocate(void) {
   platform_free(p, FALSE);
 }
 
-// Tier 3: platform_sleep is empty on Linux, so the main loop busy-spins while minimised.
 static void test_sleep_waits(void) {
   f64 start = wall_seconds();
   platform_sleep(50);
@@ -43,13 +42,6 @@ static void test_sleep_waits(void) {
   CHECK(elapsed >= 0.040, "platform_sleep(50) waits at least ~50 ms");
 }
 
-#if VPLATFORM_LINUX
-/*
- * Issue #53: platform_get_absolute_time returns 0 on Linux,
- * which hides the pump_events bug (#31) and breaks any timing. (On Windows the
- * clock is only initialised by platform_startup, which needs a window, so
- * this runs on Linux only: issue #29.)
- */
 static void test_absolute_time_advances(void) {
   f64 t0 = platform_get_absolute_time();
   f64 start = wall_seconds();
@@ -59,7 +51,6 @@ static void test_absolute_time_advances(void) {
   CHECK(t1 > t0, "platform_get_absolute_time advances");
   CHECK(t1 - t0 >= 0.015 && t1 - t0 < 1.0, "platform_get_absolute_time is in seconds");
 }
-#endif
 
 // ADR 0003: the accessors refuse a platform_state that platform_startup never filled.
 static void test_native_window_before_startup(void) {
@@ -82,10 +73,6 @@ void platform_test(void) {
   RUN_TEST(test_allocate_and_reallocate);
   RUN_TEST(test_native_window_before_startup);
   RUN_TEST(test_window_size_before_startup);
-#if VPLATFORM_LINUX
-  RUN_TEST_KNOWN_BUG(test_sleep_waits, 52);
-  RUN_TEST_KNOWN_BUG(test_absolute_time_advances, 53);
-#else
   RUN_TEST(test_sleep_waits);
-#endif
+  RUN_TEST(test_absolute_time_advances);
 }

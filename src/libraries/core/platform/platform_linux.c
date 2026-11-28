@@ -12,6 +12,9 @@
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 
+#include <time.h>
+#include <errno.h>
+
 #include <dlfcn.h>
 
 typedef struct _linux_state{
@@ -118,6 +121,8 @@ void* platform_move_memory(void* dest, const void* src, u64 size){
 
 void platform_shutdown(platform_state* state){
   linux_state* lState = (linux_state*)state->internal_state;
+  XDestroyIC(lState->xic);
+  XCloseIM(lState->xim);
   XDestroyWindow(lState->dis, lState->win);
   #ifndef VULKAN_RENDER // vulkan actually handles the closing of the display internally
   XCloseDisplay(lState->dis);
@@ -264,11 +269,17 @@ void platform_console_write_error(const char* message, log_level color){
 }
 
 f64 platform_get_absolute_time(){
-  return 0.0f;
+  struct timespec curTime;
+  clock_gettime(CLOCK_MONOTONIC, &curTime);
+  f64 retVal = (f64)curTime.tv_sec + ((f64)curTime.tv_nsec/1000000000.0);
+  return retVal;
 }
 
 void platform_sleep(u64 ms){
-  //
+  struct timespec sleepTime;
+  sleepTime.tv_sec = (time_t)(ms/1000);
+  sleepTime.tv_nsec = (long)((ms%1000)*1000000L);
+  while(nanosleep(&sleepTime, &sleepTime) == -1 && errno == EINTR){}
 }
 
 b8 platform_load_library(const char* libURI, platform_library* outLib){
