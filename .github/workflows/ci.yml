@@ -16,7 +16,9 @@ permissions:
 env:
   CC: clang
   CXX: clang++
-  LINUX_DEPS: clang meson ninja-build libx11-dev libvulkan-dev vulkan-utility-libraries-dev glslc
+  # Build packages come from tools/apt-packages.txt via `setup_dev.sh --list build`,
+  # the same list local setups use. Jobs without the LunarG SDK add apt's Vulkan 1.3.
+  APT_VULKAN: libvulkan-dev vulkan-utility-libraries-dev
 
 jobs:
   # Unit tests (velora_tests). Needs no GPU or display, so it runs on stock runners.
@@ -36,7 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install dependencies
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends $LINUX_DEPS
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends $(tools/setup_dev.sh --list build) $APT_VULKAN
       - name: Configure
         run: meson setup build ${{ matrix.config.setup }}
       - name: Build tests
@@ -62,7 +64,7 @@ jobs:
       # The renderer targets Vulkan 1.4, but Ubuntu 24.04 only packages 1.3, so
       # use the LunarG SDK (same as the Windows job) and skip apt's Vulkan.
       - name: Install dependencies
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang meson ninja-build libx11-dev glslc
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends $(tools/setup_dev.sh --list build)
       - name: Install Vulkan SDK
         uses: jakoch/install-vulkan-sdk-action@v1
         with:
@@ -144,7 +146,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install dependencies
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends $LINUX_DEPS clang-tidy
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends $(tools/setup_dev.sh --list build) $APT_VULKAN clang-tidy
       - name: Configure (for compile_commands.json)
         run: meson setup build
       - name: Run clang-tidy

@@ -7,7 +7,7 @@ under src/ that includes windows.h is checked with -fsyntax-only, so nothing is
 linked and no Windows SDK is needed.
 
 Skips (exit 77, meson's skip code) when clang or the mingw-w64 headers are
-missing (apt: mingw-w64).
+missing (apt: mingw-w64-x86-64-dev; see tools/setup_dev.sh).
 """
 import pathlib
 import re
@@ -58,7 +58,7 @@ clang = shutil.which("clang")
 sysroot = find_sysroot()
 if not clang or not sysroot:
     print(f"skipped: needs clang and the mingw-w64 headers ({TARGET}/include/windows.h); "
-          f"install mingw-w64 (apt: mingw-w64)")
+          f"install mingw-w64 (apt: mingw-w64-x86-64-dev; see tools/setup_dev.sh)")
     sys.exit(SKIP)
 
 sources = sorted(p for p in (root / "src").rglob("*.c")

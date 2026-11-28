@@ -1,0 +1,23 @@
+# Ubuntu/Debian packages for building Velora. Read by tools/setup_dev.sh and
+# by CI's Linux install steps (column 1 of the "build" rows), so CI and local
+# setups stay in sync.
+#
+# Columns: apt package, how setup_dev.sh detects it (cmd:<program> on PATH or
+# file:<path>; anything already present counts, whatever installed it), group.
+#   build: needed to compile and test; CI installs these.
+#   dev:   local checks and tooling; CI installs its own where it needs them.
+#
+# The Vulkan SDK (1.4) is not here: Ubuntu 24.04 only packages 1.3, so it comes
+# from LunarG. setup_dev.sh checks for it separately.
+
+clang                 cmd:clang                                    build
+meson                 cmd:meson                                    build
+ninja-build           cmd:ninja                                    build
+libx11-dev            file:/usr/include/X11/Xlib.h                 build
+glslc                 cmd:glslc                                    build
+pkg-config            cmd:pkg-config                               build
+mingw-w64-x86-64-dev  file:/usr/x86_64-w64-mingw32/include/windows.h  dev
+clang-format          cmd:clang-format                             dev
+clang-tidy            cmd:clang-tidy                               dev
+gh                    cmd:gh                                       dev
+python3               cmd:python3                                  dev
