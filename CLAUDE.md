@@ -1,12 +1,12 @@
 ## Source layout
 
-Each `src/binaries/<binary>/` is a self-contained sub-project that holds every file for that binary, headers included. Library headers go in `src/common/` (enforced by the `header-layout` meson test).
+Each `src/binaries/<binary>/` is a self-contained sub-project that holds every file for that binary, headers included. Library headers go in `src/common/` (enforced by the `header-layout` meson test) and never include OS headers (`common-os-headers` test, ADR 0003).
 
 ## Agent skills
 
 ### Issue tracker
 
-Issues are tracked in GitHub Issues for `brandon515/Velora` via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues are tracked in GitHub Issues for `brandon515/Velora`. Read `docs/agents/issue-tracker.md` before any `gh` issue or PR call (read, comment, file).
 
 Filing a bug: one issue per failing test, with Expected and Actual sections, and the test marked `RUN_TEST_KNOWN_BUG`. See `docs/agents/issue-tracker.md#filing-a-bug`.
 
