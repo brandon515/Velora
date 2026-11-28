@@ -27,6 +27,14 @@ Each shared library exports only the functions marked with its own API macro (`V
 
 You need Meson, Ninja, clang (CI uses clang on both platforms), the Vulkan SDK (1.4; on Linux the LunarG SDK, because Ubuntu 24.04 only packages 1.3), Vulkan Memory Allocator and `glslc`. On Linux you also need `libx11-dev`. The Meson wraps in `subprojects/` can supply Vulkan headers, VMA and libxkbcommon.
 
+On Ubuntu/Debian, `tools/setup_dev.sh` checks all of this, and with `--install` it apt-installs whatever is missing. It also lists the optional tools: mingw-w64 headers for the `win32-syntax` test, clang-format, clang-tidy and `gh`. Then it creates `builddir`, `build-asan` and `build-release` with the same options CI uses. The package list is `tools/apt-packages.txt`, which CI also installs from. The Vulkan SDK is a manual download; the script prints the link and the environment variables to set.
+
+```sh
+tools/setup_dev.sh --install
+```
+
+Or by hand:
+
 ```sh
 meson setup builddir
 meson compile -C builddir

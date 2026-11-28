@@ -20,7 +20,7 @@
 #include "ecs/vecs.h"
 #include "render/vmesh.h"
 #ifdef VPLATFORM_WINDOWS
-#include <Windows.h>
+#include <windows.h>
 #include <windowsx.h>
 #include <vulkan/vulkan_win32.h>
 #elif VPLATFORM_LINUX

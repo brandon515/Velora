@@ -11,7 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include <Windows.h>
+#include <windows.h>
 #include <windowsx.h>
 typedef struct windows_state{
   HINSTANCE instance;
