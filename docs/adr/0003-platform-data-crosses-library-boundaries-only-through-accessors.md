@@ -18,5 +18,5 @@ We chose this because `logger.h` includes `platform.h`, so OS headers in `platfo
 
 - A library that needs new platform data asks for a new accessor in `platform.h` (marked `VCORE_API`, per ADR 0001). It never includes a platform source's types.
 - Supporting a new window system means adding a `platform_window_kind` value and a union member. Every consumer must handle a `kind` it doesn't support by failing with an error, as `create_window_surface` does.
-- OS headers can still appear in a consumer's `.c` file when its own API needs them (for example, `vulkan_xlib.h` needs `X11/Xlib.h`). They never go in a header under `src/common/`.
-- Calling an accessor before `platform_startup` or after `platform_shutdown` returns `FALSE`, because `internal_state` is `NULL` then.
+- OS headers can still appear in a consumer's `.c` file when its own API needs them (for example, `vulkan_xlib.h` needs `X11/Xlib.h`). They never go in a header under `src/common/` (enforced by the `common-os-headers` meson test).
+- Calling an accessor before `platform_startup` or after `platform_shutdown` returns `FALSE`, because `internal_state` is `NULL` then (tested in the `platform` suite).
