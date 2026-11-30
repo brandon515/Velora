@@ -3,6 +3,11 @@
 #include "core/memory/vmemory.h"
 #include "core/logger.h"
 
+static void free_vertex_data(vmesh *mesh){
+  vfree(mesh->vertices);
+  vfree(mesh->indicies);
+}
+
 b8 vmesh_from_gltf(gltf_object *obj, u64 meshIndex, vmesh *outMesh){
   if(meshIndex >= obj->meshCount){
     return FALSE;
@@ -21,15 +26,26 @@ b8 vmesh_from_gltf(gltf_object *obj, u64 meshIndex, vmesh *outMesh){
     }
     VEL_CHECK(gltf_accessor_get_element_count(obj, prim.attributes.position, &scratchMesh.vertexCount));
     scratchMesh.vertices = vallocate(scratchMesh.vertexCount*sizeof(vertex), MEMORY_TAG_RENDERER);
+    scratchMesh.indicies = NULL;
+    if(scratchMesh.vertices == NULL){
+      return FALSE;
+    }
     vec3 positions[scratchMesh.vertexCount];
-    VEL_CHECK(gltf_accessor_get_vec3_array(obj, prim.attributes.position, positions));
+    if(gltf_accessor_get_vec3_array(obj, prim.attributes.position, positions) == FALSE){
+      free_vertex_data(&scratchMesh);
+      return FALSE;
+    }
     vec3 normals[scratchMesh.vertexCount];
     vset_memory(normals, 0, sizeof(vec3)*scratchMesh.vertexCount);
-    gltf_accessor_get_vec3_array(obj, prim.attributes.normal, normals);
+    if(prim.attributes.normal != U64_MAX && gltf_accessor_get_vec3_array(obj, prim.attributes.normal, normals) == FALSE){
+      free_vertex_data(&scratchMesh);
+      return FALSE;
+    }
     vec2 texCoords[scratchMesh.vertexCount];
     vset_memory(texCoords, 0, sizeof(vec2)*scratchMesh.vertexCount);
-    if(prim.attributes.texCount >= 1){
-      gltf_accessor_get_vec2_array(obj, prim.attributes.texCoords[0], texCoords);
+    if(prim.attributes.texCount >= 1 && gltf_accessor_get_vec2_array(obj, prim.attributes.texCoords[0], texCoords) == FALSE){
+      free_vertex_data(&scratchMesh);
+      return FALSE;
     }
     for(int i = 0; i < scratchMesh.vertexCount; i++){
       vec3 position = positions[i];
@@ -39,11 +55,13 @@ b8 vmesh_from_gltf(gltf_object *obj, u64 meshIndex, vmesh *outMesh){
       scratchMesh.vertices[i].normal = normal;
       scratchMesh.vertices[i].texCoord = texCoord;
     }
-    VEL_CHECK(gltf_accessor_get_element_count(obj, prim.indicies, &scratchMesh.indexCount));
+    if(gltf_accessor_get_element_count(obj, prim.indicies, &scratchMesh.indexCount) == FALSE){
+      free_vertex_data(&scratchMesh);
+      return FALSE;
+    }
     scratchMesh.indicies = vallocate(scratchMesh.indexCount*sizeof(u32), MEMORY_TAG_RENDERER);
-    if(gltf_accessor_get_u32_array(obj, prim.indicies, scratchMesh.indicies) == FALSE){
-      vfree(scratchMesh.vertices);
-      vfree(scratchMesh.indicies);
+    if(scratchMesh.indicies == NULL || gltf_accessor_get_u32_array(obj, prim.indicies, scratchMesh.indicies) == FALSE){
+      free_vertex_data(&scratchMesh);
       return FALSE;
     }
     vmaterial_from_gltf(obj, prim.material, &scratchMesh.material);

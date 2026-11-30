@@ -311,3 +311,88 @@ b8 write_test_text_file(const char* path, const char* text) {
 void remove_test_file(const char* path) {
   remove(path);
 }
+
+static void put_be32(u8* out, u32 value) {
+  out[0] = (u8)(value >> 24);
+  out[1] = (u8)(value >> 16);
+  out[2] = (u8)(value >> 8);
+  out[3] = (u8)value;
+}
+
+// stb_image doesn't verify chunk CRCs, so they are left as 0.
+static u64 put_png_chunk(u8* out, const char* type, const u8* data, u32 size) {
+  put_be32(out, size);
+  memcpy(out + 4, type, 4);
+  if(size > 0) {
+    memcpy(out + 8, data, size);
+  }
+  put_be32(out + 8 + size, 0);
+  return 12 + (u64)size;
+}
+
+b8 write_test_png(const char* path, u32 width, u32 height, u32 chunk_size) {
+  u64 raw_size = ((u64)width * 4 + 1) * height;
+  if(raw_size >= 65536 || chunk_size == 0) {
+    return FALSE;
+  }
+  // zlib header, one stored deflate block, adler32 (which stb_image ignores)
+  static u8 zlib[65536 + 16];
+  u8 header[7] = {0x78, 0x01, 1, (u8)raw_size, (u8)(raw_size >> 8), (u8)~raw_size, (u8)(~raw_size >> 8)};
+  memcpy(zlib, header, sizeof(header));
+  u64 size = sizeof(header);
+  for(u64 i = 0, y = 0; y < height; y++) {
+    zlib[size++] = 0; // no filter
+    for(u64 x = 0; x < (u64)width * 4; x++, i++) {
+      zlib[size++] = (u8)(i * 7);
+    }
+  }
+  put_be32(zlib + size, 0);
+  size += 4;
+
+  u64 cap = size + (size / chunk_size + 1) * 12 + 64;
+  u8* png = vallocate(cap, MEMORY_TAG_APPLICATION);
+  if(png == NULL) {
+    return FALSE;
+  }
+  const u8 signature[8] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
+  memcpy(png, signature, sizeof(signature));
+  u64 at = sizeof(signature);
+  u8 ihdr[13] = {0, 0, 0, 0, 0, 0, 0, 0, 8, 6, 0, 0, 0}; // 8 bits per channel, RGBA
+  put_be32(ihdr, width);
+  put_be32(ihdr + 4, height);
+  at += put_png_chunk(png + at, "IHDR", ihdr, sizeof(ihdr));
+  for(u64 i = 0; i < size; i += chunk_size) {
+    u32 n = size - i < chunk_size ? (u32)(size - i) : chunk_size;
+    at += put_png_chunk(png + at, "IDAT", zlib + i, n);
+  }
+  at += put_png_chunk(png + at, "IEND", NULL, 0);
+  b8 ok = write_test_file(path, png, at);
+  vfree(png);
+  return ok;
+}
+
+void check_every_allocation_failure(b8 (*op)(void)) {
+  const u64 counts[2] = {1, U64_MAX};
+  for(int mode = 0; mode < 2; mode++) {
+    for(u64 n = 0;; n++) {
+      u64 before = get_memory_allocated();
+      vmemory_fail_allocations_from(n, counts[mode]);
+      b8 ok = op();
+      u64 injected = vmemory_failures_injected();
+      vmemory_fail_allocations_from(0, 0);
+
+      i64 leaked = (i64)(get_memory_allocated() - before);
+      if((injected > 0) == (ok == TRUE) || leaked != 0) {
+        VERROR("    failing allocation %llu%s: op returned %d, %lld bytes outstanding", n, mode == 0 ? "" : " and every later one", ok, leaked);
+      }
+      if(injected == 0) {
+        CHECK(n > 0, "op makes at least one allocation");
+        CHECK(ok == TRUE, "op succeeds when no allocation fails");
+        CHECK(leaked == 0, "op frees everything when no allocation fails");
+        break;
+      }
+      REQUIRE(ok == FALSE, "op reports that an allocation failed");
+      REQUIRE(leaked == 0, "op frees everything when an allocation fails");
+    }
+  }
+}

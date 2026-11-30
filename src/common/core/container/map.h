@@ -12,7 +12,7 @@ typedef struct _int_map{
 /*!
  * @brief Creates a new int_map
  * @param item_size The size of a single item in the map/dynamic array
- * @return Pointer to the new int_map allocated in this function
+ * @return Pointer to the new int_map allocated in this function, or NULL if it could not be allocated
  */
  VCORE_API int_map* map_new(u64 item_size);
 
@@ -30,8 +30,9 @@ typedef struct _int_map{
  * @param map Pointer to int_map
  * @param key The key used to place the data requested
  * @param item A pointer that the memory is copied out of
+ * @return TRUE if the item was set, FALSE if the map could not grow. The map is unchanged then
  */
- VCORE_API void map_set_item(int_map* map, u64 key, void* item);
+ VCORE_API b8 map_set_item(int_map* map, u64 key, void* item);
 
 /*!
  * @brief Frees the memory of the dynamic arrays and int_map itself, the int_map shouldn't be used past this function call

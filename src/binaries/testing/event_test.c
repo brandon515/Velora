@@ -289,6 +289,31 @@ static void warm_up_event_system(void) {
   }
 }
 
+// Starts and stops the event system itself, so growing its arrays isn't a leak.
+static b8 use_event_system(void) {
+  if(initiate_event_system() == FALSE) {
+    return FALSE;
+  }
+  recorder r = {0};
+  b8 ok = TRUE;
+  for(u64 i = 0; i < 40 && ok; i++) {
+    ok = register_listener(TEST_EVENT_A, record_listener, &r) != U64_MAX;
+    // pump_events with no listeners at all leaks the payload (#33)
+    ok = ok && create_and_queue_event(TEST_EVENT_A, sizeof(i), &i);
+    ok = ok && create_and_fire_event(TEST_EVENT_B, sizeof(i), &i);
+  }
+  pump_events(1000.0);
+  shutdown_event_system();
+  return ok;
+}
+
+static void test_allocation_failures(void) {
+  shutdown_event_system();
+  check_every_allocation_failure(use_event_system);
+  initiate_event_system();
+  warm_up_event_system();
+}
+
 void event_test(void) {
   initiate_event_system();
   warm_up_event_system();
@@ -307,6 +332,7 @@ void event_test(void) {
   RUN_TEST_KNOWN_BUG_WITH(test_event_queued_by_handler_is_delivered_later, 32, KNOWN_BUG_IGNORE_LEAKS);
   // Without a sanitizer this use-after-free sometimes passes and sometimes fails.
   RUN_TEST_KNOWN_BUG_WITH(test_listener_registered_by_handler, 32, KNOWN_BUG_SANITIZER_ONLY | KNOWN_BUG_IGNORE_LEAKS);
+  RUN_TEST_IGNORE_LEAKS(test_allocation_failures);
   RUN_TEST_IGNORE_LEAKS(test_restart_after_shutdown);
   shutdown_event_system();
 }

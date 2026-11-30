@@ -19,6 +19,11 @@ b8 velora_run_application(velora_loop_state* loop, const velora_app_callbacks* a
   }
 
   u64 close_listener = register_listener(ENGINE_CLOSE_GAME, close_event_handler, loop);
+  if(close_listener == U64_MAX) {
+    VFATAL("Unable to listen for the close event");
+    app->exit(loop->app_data);
+    return FALSE;
+  }
   while(loop->is_running) {
     loop->is_running = app->frame(loop->app_data);
     if(hooks->pump_messages != NULL) {

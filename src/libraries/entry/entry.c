@@ -31,7 +31,10 @@ static void pump_platform_messages(void* context){
 
 static void render_one_frame(void* context){
   velora_state* engine_state = (velora_state*)context;
-  render_preframe(&engine_state->render_state);
+  // The swapchain may not exist after this fails, the next frame tries again
+  if(render_preframe(&engine_state->render_state) == FALSE){
+    return;
+  }
   render_frame(&engine_state->render_state);
   render_postframe(&engine_state->render_state);
 }
@@ -39,8 +42,15 @@ static void render_one_frame(void* context){
 int main(int argc, char* argv[]){
   initialize_memory();
   initialize_logging();
-  initiate_event_system();
+  if(initiate_event_system() == FALSE){
+    VFATAL("Unable to initiate event system");
+    return -5;
+  }
   velora_state *engine_state = vallocate(sizeof(velora_state), MEMORY_TAG_APPLICATION);
+  if(engine_state == NULL){
+    VFATAL("Unable to allocate the engine state");
+    return -1;
+  }
   engine_state->width = START_WIDTH;
   engine_state->height = START_HEIGHT;
   if(platform_startup(
@@ -59,9 +69,16 @@ int main(int argc, char* argv[]){
     return -4;
   }
 
-  initilize_entity_component_system();
+  if(initilize_entity_component_system() == FALSE){
+    VFATAL("Unable to initiate entity component system");
+    return -6;
+  }
 
-  register_listener(ENGINE_WINDOW_RESIZE, resize_handler, &engine_state->render_state);// defined in the renderer code
+  // resize_handler is defined in the renderer code
+  if(register_listener(ENGINE_WINDOW_RESIZE, resize_handler, &engine_state->render_state) == U64_MAX){
+    VFATAL("Unable to listen for window resizes");
+    return -7;
+  }
 
   velora_app_callbacks app = {
     .init = velora_init,

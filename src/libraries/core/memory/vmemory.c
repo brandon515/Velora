@@ -70,7 +70,30 @@ void vmemory_fail_next_allocations(u64 count){
   pending_failures = count;
 }
 
+static au64 fail_first;
+static au64 fail_count;
+static au64 calls_made;
+static au64 failures_injected;
+
+void vmemory_fail_allocations_from(u64 first, u64 count){
+  fail_first = first;
+  fail_count = count;
+  calls_made = 0;
+  failures_injected = 0;
+}
+
+u64 vmemory_failures_injected(void){
+  return STAT_READ(failures_injected);
+}
+
 static b8 take_injected_failure(){
+  u64 call = STAT_ADD(calls_made, 1);
+  u64 first = STAT_READ(fail_first);
+  if(call >= first && call-first < STAT_READ(fail_count)){
+    STAT_ADD(failures_injected, 1);
+    errno = ENOMEM;
+    return TRUE;
+  }
   if(pending_failures == 0){
     return FALSE;
   }
@@ -212,11 +235,12 @@ char* get_memory_usage_str(){
   const u64 mib = kib * 1024;
   const u64 gib = mib * 1024;
 
-  char* buffer = vallocate(16384, MEMORY_TAG_STRING);
+  const u64 capacity = 16384;
+  char* buffer = vallocate(capacity, MEMORY_TAG_STRING);
   if(buffer == NULL){
     return NULL;
   }
-  sprintf(buffer, "%s", "System memory use (tagged):\n");
+  snprintf(buffer, capacity, "%s", "System memory use (tagged):\n");
   u64 offset = strlen(buffer);
   for(int i = 0; i < MEMORY_TAG_END_TAG; i++){
     char size_desc[4] = "Xib";
@@ -235,7 +259,10 @@ char* get_memory_usage_str(){
       size_desc[0] = 'b';
       size_desc[1] = 0;
     }
-    i32 length = snprintf(buffer+offset, 16384, "%s: %.2f %s\n", memory_tag_strings[i], amount, size_desc);
+    i32 length = snprintf(buffer+offset, capacity-offset, "%s: %.2f %s\n", memory_tag_strings[i], amount, size_desc);
+    if(length < 0 || (u64)length >= capacity-offset){
+      break; // snprintf already cut the string off at the end of the buffer
+    }
     offset += length;
   }
   return buffer;

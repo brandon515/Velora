@@ -616,6 +616,9 @@ b8 obtain_swapchain_info(vulkan_state* state, VkPhysicalDevice device){
     sizeof(VkSurfaceFormatKHR)*(state->swapchainSupportDetails.surfaceFormatCount), 
     MEMORY_TAG_RENDERER
   );
+  if(state->swapchainSupportDetails.surfaceFormats == NULL){
+    return FALSE;
+  }
   VK_CHECK(vkGetPhysicalDeviceSurfaceFormatsKHR(
     device, 
     state->surface, 
@@ -636,6 +639,9 @@ b8 obtain_swapchain_info(vulkan_state* state, VkPhysicalDevice device){
     sizeof(VkPresentModeKHR)*state->swapchainSupportDetails.presentModeCount, 
     MEMORY_TAG_RENDERER
   );
+  if(state->swapchainSupportDetails.presentModes == NULL){
+    return FALSE;
+  }
   VK_CHECK(vkGetPhysicalDeviceSurfacePresentModesKHR(
     device,
     state->surface,
@@ -866,12 +872,18 @@ b8 create_swapchain(vulkan_state* state, u32 width, u32 height){
   );
   vkGetSwapchainImagesKHR(state->logicalDevice, state->swapchain, &state->swapchainImageCount, NULL);
   state->swapchainImages = vallocate(sizeof(VkImage)*state->swapchainImageCount, MEMORY_TAG_RENDERER);
+  if(state->swapchainImages == NULL){
+    return FALSE;
+  }
   vkGetSwapchainImagesKHR(state->logicalDevice, state->swapchain, &state->swapchainImageCount, state->swapchainImages);
   return TRUE;
 }
 
 b8 create_swapchain_image_views(vulkan_state* state){
   state->swapchainImageViews = vallocate(sizeof(VkImageView)*state->swapchainImageCount, MEMORY_TAG_RENDERER);
+  if(state->swapchainImageViews == NULL){
+    return FALSE;
+  }
   for(int i = 0; i < state->swapchainImageCount; i++){
     VEL_CHECK(
       create_image_view(
@@ -886,17 +898,22 @@ b8 create_swapchain_image_views(vulkan_state* state){
   return TRUE;
 }
 
+// Safe to call on a swapchain that was only partly recreated, or not at all.
 void destroy_swapchain(vulkan_state* vk_state){
-  for(int i = 0; i< vk_state->swapchainImageCount; i++){
+  for(int i = 0; vk_state->frameBuffers != NULL && i < vk_state->swapchainImageCount; i++){
     vkDestroyFramebuffer(vk_state->logicalDevice, vk_state->frameBuffers[i], NULL);
   }
-  for(int i = 0; i < vk_state->swapchainImageCount; i++){
+  for(int i = 0; vk_state->swapchainImageViews != NULL && i < vk_state->swapchainImageCount; i++){
     vkDestroyImageView(vk_state->logicalDevice, vk_state->swapchainImageViews[i], NULL);
   }
   vfree(vk_state->frameBuffers);
   vfree(vk_state->swapchainImages);
   vfree(vk_state->swapchainImageViews);
+  vk_state->frameBuffers = NULL;
+  vk_state->swapchainImages = NULL;
+  vk_state->swapchainImageViews = NULL;
   vkDestroySwapchainKHR(vk_state->logicalDevice, vk_state->swapchain, NULL);
+  vk_state->swapchain = VK_NULL_HANDLE;
 }
 
 VkShaderModule get_shader_module(vulkan_state* state, const char* shaderFileName){
@@ -1190,6 +1207,9 @@ b8 create_frame_buffers(vulkan_state* state){
     sizeof(VkFramebuffer)*state->swapchainImageCount, 
     MEMORY_TAG_RENDERER
   );
+  if(state->frameBuffers == NULL){
+    return FALSE;
+  }
   for(int i = 0; i < state->swapchainImageCount; i++){
     VkImageView attachments[] = {
       state->swapchainImageViews[i],
@@ -1251,6 +1271,9 @@ b8 create_command_pool(vulkan_state* state){
 
 b8 create_command_buffer(vulkan_state* state){
   state->commandBuffer = vallocate(sizeof(VkCommandBuffer)*MAX_FRAMES_IN_FLIGHT, MEMORY_TAG_RENDERER);
+  if(state->commandBuffer == NULL){
+    return FALSE;
+  }
   VkCommandBufferAllocateInfo allocInfo = {
     .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
     .commandPool = state->graphicsCommandPool,
@@ -1272,6 +1295,15 @@ b8 create_sync_objects(vulkan_state* state){
   state->imageAvailable = vallocate(sizeof(VkSemaphore)*MAX_FRAMES_IN_FLIGHT, MEMORY_TAG_RENDERER);
   state->renderFinished = vallocate(sizeof(VkSemaphore)*state->swapchainImageCount, MEMORY_TAG_RENDERER);
   state->inFlight = vallocate(sizeof(VkFence)*MAX_FRAMES_IN_FLIGHT, MEMORY_TAG_RENDERER);
+  if(state->imageAvailable == NULL || state->renderFinished == NULL || state->inFlight == NULL){
+    vfree(state->imageAvailable);
+    vfree(state->renderFinished);
+    vfree(state->inFlight);
+    state->imageAvailable = NULL;
+    state->renderFinished = NULL;
+    state->inFlight = NULL;
+    return FALSE;
+  }
   VkSemaphoreCreateInfo semInfo = {
     .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO,
   };
@@ -1340,7 +1372,10 @@ void destroy_vulkan_image(vulkan_state* state, vulkan_image* image){
 b8 recreate_swapchain(vulkan_state* state, u32 width, u32 height){
   vkDeviceWaitIdle(state->logicalDevice);
 
+  // Stays set if anything below fails, so the next frame tries again
+  state->windowResized = TRUE;
   destroy_vulkan_image(state, &state->depthImage);
+  vzero_memory(&state->depthImage, sizeof(state->depthImage));
   destroy_swapchain(state);
   VK_CHECK(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(
     state->physicalDevice,
@@ -1351,6 +1386,7 @@ b8 recreate_swapchain(vulkan_state* state, u32 width, u32 height){
   VEL_CHECK(create_swapchain_image_views(state));
   VEL_CHECK(create_depth_resources(state));
   VEL_CHECK(create_frame_buffers(state));
+  state->windowResized = FALSE;
   return TRUE;
 }
 
@@ -1949,6 +1985,9 @@ b8 create_descriptor_pool(vulkan_state* state){
 
 b8 create_descriptor_sets(vulkan_state* state){
   state->descriptorSets = vallocate(sizeof(VkDescriptorSet)*MAX_FRAMES_IN_FLIGHT, MEMORY_TAG_RENDERER);
+  if(state->descriptorSets == NULL){
+    return FALSE;
+  }
   VkDescriptorSetLayout layouts[MAX_FRAMES_IN_FLIGHT];
   for(int i = 0; i < MAX_FRAMES_IN_FLIGHT; i++){
     vcopy_memory(&layouts[i], &state->descriptorSetLayout, sizeof(VkDescriptorSetLayout));
@@ -2021,6 +2060,9 @@ b8 create_window_surface(vulkan_state* state, platform_state* plat_internal_stat
 
 b8 initiate_render_backend(void** state, const char* application_name, platform_state* plat_internal_state){
   (*state) = vallocate(sizeof(vulkan_state), MEMORY_TAG_RENDERER);
+  if((*state) == NULL){
+    return FALSE;
+  }
   vulkan_state* vk_state = (vulkan_state*)(*state);
 
   for(int i = 0; i < VELORA_MAX_MESHES; i++){

@@ -5,6 +5,13 @@
 #include "core/utils/vmath.h"
 #include "defines.h"
 
+static void free_lists(vbuddy_allocator* allocator){
+  for(int i = 0; i < 64; i++){
+    darray_free(allocator->allocated_lists[i]);
+    darray_free(allocator->free_lists[i]);
+  }
+}
+
 b8 create_buddy_allocator(u64 initialOffset, u64 memorySize, u64 minOrder, vbuddy_allocator *outAlloc){
   vbuddy_allocator scratch = {
     .minOrder = minOrder,
@@ -19,13 +26,20 @@ b8 create_buddy_allocator(u64 initialOffset, u64 memorySize, u64 minOrder, vbudd
   for(int i = 0; i < 64; i++){
     scratch.allocated_lists[i] = darray_new(sizeof(vbuddy_array_item));
     scratch.free_lists[i] = darray_new(sizeof(vbuddy_array_item));
+    if(scratch.allocated_lists[i] == NULL || scratch.free_lists[i] == NULL){
+      free_lists(&scratch);
+      return FALSE;
+    }
   }
   scratch.rootNode.memory.id = U64_MAX;
   scratch.rootNode.memory.offset = initialOffset;
   vbuddy_array_item arrItem = {
     .node = &scratch.rootNode,
   };
-  darray_push(scratch.free_lists[maxOrder], &arrItem);
+  if(darray_push(scratch.free_lists[maxOrder], &arrItem) == NULL){
+    free_lists(&scratch);
+    return FALSE;
+  }
   vcopy_memory(outAlloc, &scratch, sizeof(scratch));
   return TRUE;
 }

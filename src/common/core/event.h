@@ -36,7 +36,11 @@ typedef enum _event_id{
  */
 typedef b8 (*event_listener)(event* event, void* state);
 
-VCORE_API void initiate_event_system();
+/*!
+ * @brief Starts the event system. Does nothing if it is already running
+ * @return Returns TRUE if the event system is running, FALSE if it could not be allocated
+ */
+VCORE_API b8 initiate_event_system();
 VCORE_API void shutdown_event_system();
 
 /*!
@@ -62,14 +66,14 @@ VCORE_API b8 create_and_fire_event(u64 e_type, u64 e_data_size, void *data);
  * @param e_type  A u64 that signifies the type of event the listener wants to get
  * @param func  A function pointer of event_listener type that will process the event
  * @param state A pointer to the state that will be altered whenever this listener procs
- * @return The listenerID associated with that event. This is used to remove the listener later if needed
+ * @return The listenerID associated with that event. This is used to remove the listener later if needed. U64_MAX if the listener could not be registered
  */
 VCORE_API u64 register_listener(u64 e_type, event_listener func, void* state);
 
 /*!
  * @brief Copies the data in the pointer to the dynamic array and queues up an event to be dispatched in the main loop of the engine
  * @param new_event  An event struct containing the data needed to process the event
- * @return Returns TRUE if the event was able to be queued, FALSE if not
+ * @return Returns TRUE if the event was able to be queued, FALSE if not. The caller still owns the event data then
  */
 VCORE_API b8 queue_event(event* new_event);
 

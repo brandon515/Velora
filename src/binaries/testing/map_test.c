@@ -118,6 +118,26 @@ static void test_struct_values(void) {
   map_free(map);
 }
 
+static b8 fill_map(void) {
+  int_map* map = map_new(sizeof(u64));
+  if(map == NULL) {
+    return FALSE;
+  }
+  b8 ok = TRUE;
+  for(u64 k = 0; k < 100 && ok; k++) {
+    ok = map_set_item(map, k, &k);
+    CHECK(map->keys->length == map->data->length, "keys and data stay the same length");
+    u64 out = 0;
+    CHECK(map_get_item(map, k, &out) == ok, "only an item that was set can be read");
+  }
+  map_free(map);
+  return ok;
+}
+
+static void test_allocation_failures(void) {
+  check_every_allocation_failure(fill_map);
+}
+
 void map_test(void) {
   RUN_TEST(test_set_then_get);
   RUN_TEST(test_get_missing_key);
@@ -127,4 +147,5 @@ void map_test(void) {
   RUN_TEST(test_replace_last_key);
   RUN_TEST(test_replace_only_key_repeatedly);
   RUN_TEST(test_struct_values);
+  RUN_TEST(test_allocation_failures);
 }

@@ -254,6 +254,42 @@ static void test_large_array_does_not_overflow_stack(void) {
   vfree(element);
 }
 
+// Starts small enough to grow several times.
+static b8 grow_darray(void) {
+  darray* arr = darray_new(sizeof(u64));
+  if(arr == NULL) {
+    return FALSE;
+  }
+  b8 ok = TRUE;
+  for(u64 i = 0; i < 100 && ok; i++) {
+    u64 length = arr->length;
+    ok = (i % 2 == 0 ? darray_push(arr, &i) : darray_insert(arr, &i, 0)) != NULL;
+    if(!ok) {
+      CHECK(arr->length == length, "a failed push or insert leaves the length alone");
+      u64 last = 0;
+      CHECK(length == 0 || darray_get_data(arr, length - 1, &last) == TRUE, "a failed push or insert leaves the data readable");
+    }
+  }
+  darray_free(arr);
+  return ok;
+}
+
+static void test_allocation_failures(void) {
+  for(u64 n = 0; n < 2; n++) {
+    vmemory_fail_allocations_from(n, 1);
+    darray* arr = darray_new(sizeof(u64));
+    vmemory_fail_allocations_from(0, 0);
+    CHECK(arr == NULL, "darray_new returns NULL if the array or its data can't be allocated");
+    darray_free(arr);
+  }
+  check_every_allocation_failure(grow_darray);
+}
+
+static void test_free_null(void) {
+  darray_free(NULL);
+  CHECK(TRUE, "darray_free(NULL) does nothing");
+}
+
 void darray_test(void) {
   RUN_TEST(test_push_grows_and_keeps_order);
   RUN_TEST(test_get_pointer_every_index);
@@ -272,4 +308,6 @@ void darray_test(void) {
   RUN_TEST(test_insert_grows_full_array);
   RUN_TEST(test_mixed_operations);
   RUN_TEST(test_large_array_does_not_overflow_stack);
+  RUN_TEST(test_allocation_failures);
+  RUN_TEST(test_free_null);
 }

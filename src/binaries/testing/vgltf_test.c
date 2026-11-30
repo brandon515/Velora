@@ -555,6 +555,121 @@ static void test_more_than_512_objects(void) {
   }
 }
 
+#define PNG_PATH "vt_gltf_image.png"
+
+static const char* k_oom_gltf =
+  "{\"asset\": {\"version\": \"2.0\", \"generator\": \"g\", \"copyright\": \"c\", \"minVersion\": \"2.0\"},"
+  " \"extensionsRequired\": [\"None\"], \"extensionsUsed\": [\"None\"],"
+  " \"scenes\": [{\"name\": \"main\", \"nodes\": [0]}],"
+  " \"nodes\": [{\"name\": \"root\", \"children\": [1], \"weights\": [0.5]},"
+  "   {\"matrix\": [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1], \"rotation\": [0,0,0,1], \"scale\": [1,1,1], \"translation\": [0,0,0]}],"
+  " \"meshes\": [{\"name\": \"mesh\", \"weights\": [0.5], \"primitives\": [{"
+  "   \"attributes\": {\"POSITION\": 0, \"JOINTS_0\": 0, \"WEIGHTS_0\": 0, \"TEXCOORD_0\": 0, \"COLOR_0\": 0},"
+  "   \"targets\": [{\"TEXCOORD_0\": 0}]}]}],"
+  " \"skins\": [{\"name\": \"skin\", \"joints\": [0, 1]}],"
+  " \"animations\": [{\"name\": \"anim\", \"channels\": [{\"sampler\": 0, \"target\": {\"path\": \"scale\"}}],"
+  "   \"samplers\": [{\"input\": 0, \"output\": 0}, {\"input\": 0, \"output\": 0, \"interpolation\": \"STEP\"}]}],"
+  " \"cameras\": [{\"name\": \"cam\", \"type\": \"perspective\", \"perspective\": {\"yfov\": 1.0, \"znear\": 0.1}}],"
+  " \"materials\": [{\"name\": \"mat\", \"alphaMode\": \"BLEND\", \"emissiveFactor\": [1, 0, 0],"
+  "   \"pbrMetallicRoughness\": {\"baseColorFactor\": [1, 1, 1, 1]}}, {}],"
+  " \"samplers\": [{\"name\": \"smp\"}], \"textures\": [{\"name\": \"tex\", \"source\": 0}],"
+  " \"images\": [{\"name\": \"img\", \"mimeType\": \"image/png\", \"uri\": \"" PNG_PATH "\"}],"
+  " \"buffers\": [{\"name\": \"buf\", \"uri\": \"" BIN_PATH "\", \"byteLength\": 24}],"
+  " \"bufferViews\": [{\"name\": \"view\", \"buffer\": 0, \"byteLength\": 24}],"
+  " \"accessors\": [{\"name\": \"f\", \"bufferView\": 0, \"componentType\": 5126, \"count\": 2, \"type\": \"VEC3\", \"max\": [1.0], \"min\": [0]},"
+  "   {\"componentType\": 5122, \"count\": 1, \"type\": \"SCALAR\", \"max\": [1], \"min\": [0]},"
+  "   {\"componentType\": 5123, \"count\": 1, \"type\": \"SCALAR\", \"max\": [1], \"min\": [0]}]}";
+
+static b8 import_and_read(void) {
+  gltf_object gltf = {0};
+  if(import_gltf(GLTF_PATH, &gltf) == FALSE) {
+    CHECK(gltf.nodes == NULL && gltf.asset.version == NULL, "a failed import leaves the object empty");
+    return FALSE;
+  }
+  vec3 positions[2];
+  b8 ok = gltf_accessor_get_vec3_array(&gltf, 0, positions);
+  free_gltf(&gltf);
+  return ok;
+}
+
+/*
+ * Every allocation an import makes, on any of its threads, can fail without a
+ * crash or a leak, and a failure is never mistaken for an absent field.
+ *
+ * Which allocation is the nth one depends on how the threads are scheduled, so
+ * each kind of object is also imported on its own, where only one thread runs.
+ */
+static const char* k_oom_parts[] = {
+  "\"buffers\": [{\"name\": \"b\", \"uri\": \"" BIN_PATH "\", \"byteLength\": 24}]",
+  "\"bufferViews\": [{\"name\": \"v\", \"buffer\": 0, \"byteLength\": 24}]",
+  "\"accessors\": [{\"name\": \"a\", \"componentType\": 5126, \"count\": 1, \"type\": \"VEC3\", \"max\": [1.0], \"min\": [0]}]",
+  "\"accessors\": [{\"componentType\": 5122, \"count\": 1, \"type\": \"SCALAR\", \"max\": [1], \"min\": [0]}]",
+  "\"accessors\": [{\"componentType\": 5123, \"count\": 1, \"type\": \"SCALAR\", \"max\": [1], \"min\": [0]}]",
+  "\"images\": [{\"name\": \"i\", \"mimeType\": \"image/png\", \"uri\": \"" PNG_PATH "\"}]",
+  // Valid without its uri, so a uri that fails to load must not be taken for a missing one
+  "\"images\": [{\"mimeType\": \"image/png\", \"bufferView\": 0, \"uri\": \"" PNG_PATH "\"}]",
+  "\"textures\": [{\"name\": \"t\", \"source\": 0}]",
+  "\"materials\": [{\"name\": \"m\", \"alphaMode\": \"BLEND\", \"emissiveFactor\": [1, 0, 0], \"pbrMetallicRoughness\": {\"baseColorFactor\": [1, 1, 1, 1]}}]",
+  "\"materials\": [{}]",
+  "\"meshes\": [{\"name\": \"m\", \"weights\": [0.5], \"primitives\": [{\"attributes\":"
+  " {\"JOINTS_0\": 0, \"WEIGHTS_0\": 0, \"TEXCOORD_0\": 0, \"COLOR_0\": 0}, \"targets\": [{\"TEXCOORD_0\": 0}]}]}]",
+  "\"animations\": [{\"name\": \"a\", \"channels\": [{\"sampler\": 0, \"target\": {\"path\": \"scale\"}}],"
+  " \"samplers\": [{\"input\": 0, \"output\": 0}, {\"input\": 0, \"output\": 0, \"interpolation\": \"STEP\"}]}]",
+  "\"cameras\": [{\"name\": \"c\", \"type\": \"perspective\", \"perspective\": {\"yfov\": 1.0, \"znear\": 0.1}}]",
+  "\"skins\": [{\"name\": \"s\", \"joints\": [0, 1]}]",
+  "\"samplers\": [{\"name\": \"s\"}]",
+  "\"nodes\": [{\"name\": \"n\", \"children\": [1], \"weights\": [0.5], \"matrix\": [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1],"
+  " \"rotation\": [0,0,0,1], \"scale\": [1,1,1], \"translation\": [0,0,0]}]",
+  "\"scenes\": [{\"name\": \"s\", \"nodes\": [0]}]",
+};
+
+static b8 import_only(void) {
+  gltf_object gltf = {0};
+  if(import_gltf(GLTF_PATH, &gltf) == FALSE) {
+    return FALSE;
+  }
+  free_gltf(&gltf);
+  return TRUE;
+}
+
+static void test_allocation_failures(void) {
+  REQUIRE(write_test_png(PNG_PATH, 4, 4, 32), "write image");
+  for(u64 i = 0; i < sizeof(k_oom_parts) / sizeof(k_oom_parts[0]); i++) {
+    char json[1024];
+    snprintf(json, sizeof(json), "{\"asset\": {\"version\": \"2.0\"}, %s}", k_oom_parts[i]);
+    REQUIRE(write_model(json, k_positions, sizeof(k_positions)), "write model files");
+    u64 failures = g_test_failures;
+    check_every_allocation_failure(import_only);
+    if(g_test_failures != failures) {
+      VERROR("    while importing %s", k_oom_parts[i]);
+    }
+  }
+  REQUIRE(write_model(k_oom_gltf, k_positions, sizeof(k_positions)), "write model files");
+  check_every_allocation_failure(import_and_read);
+  remove_model();
+  remove_test_file(PNG_PATH);
+}
+
+// A mixed index array used to be freed once by vjson and again by free_gltf.
+static void test_mixed_index_arrays(void) {
+  const char* json =
+    "{\"asset\": {\"version\": \"2.0\"},"
+    " \"nodes\": [{\"children\": [0, \"x\"]}], \"scenes\": [{\"nodes\": [0, \"x\"]}]}";
+  REQUIRE(write_model(json, k_positions, sizeof(k_positions)), "write model files");
+  gltf_object gltf = {0};
+  b8 ok = import_gltf(GLTF_PATH, &gltf);
+  remove_model();
+  REQUIRE(ok == TRUE, "a malformed optional array is ignored");
+  CHECK(gltf.nodes[0].children == NULL && gltf.nodes[0].childCount == 0, "node has no children");
+  free_gltf(&gltf);
+
+  json = "{\"asset\": {\"version\": \"2.0\"}, \"skins\": [{\"joints\": [0, \"x\"]}]}";
+  REQUIRE(write_model(json, k_positions, sizeof(k_positions)), "write model files");
+  ok = import_gltf(GLTF_PATH, &gltf);
+  remove_model();
+  CHECK(ok == FALSE, "a malformed joints array fails the import");
+}
+
 void vgltf_test(void) {
   RUN_TEST(test_packed_vec3);
   RUN_TEST(test_buffer_view_offset);
@@ -587,4 +702,6 @@ void vgltf_test(void) {
   RUN_TEST(test_missing_bin_file_rejected);
   RUN_TEST(test_data_uri_buffer_rejected);
   RUN_TEST(test_more_than_512_objects);
+  RUN_TEST(test_allocation_failures);
+  RUN_TEST(test_mixed_index_arrays);
 }

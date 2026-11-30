@@ -37,8 +37,9 @@ void log_output(log_level level, const char* message, ...){
   vsnprintf(fmt_message, sizeof(fmt_message), message, arg_ptr);
   va_end(arg_ptr);
 
-  char out_message[OUTPUT_LENGTH];
-  sprintf(out_message, "%s%s", level_strings[level], fmt_message);
+  // Room for the level prefix in front of the longest message
+  char out_message[OUTPUT_LENGTH+16];
+  snprintf(out_message, sizeof(out_message), "%s%s", level_strings[level], fmt_message);
 
   if(is_error){
     platform_console_write_error(out_message, level);

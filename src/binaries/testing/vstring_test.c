@@ -141,6 +141,25 @@ static void test_inttostr_int64_min(void) {
   check_inttostr((-9223372036854775807LL) - 1, "-9223372036854775808");
 }
 
+static b8 allocate_strings(void) {
+  char* strings[4] = {0};
+  strings[0] = vsubstr("hello world", 0, 5);
+  strings[1] = vconcat("foo", "bar");
+  b8 zero = vinttostr(0, &strings[2]);
+  b8 number = vinttostr(-123, &strings[3]);
+  CHECK(zero == (strings[2] != NULL) && number == (strings[3] != NULL), "vinttostr returns FALSE if it can't allocate");
+  b8 ok = TRUE;
+  for(int i = 0; i < 4; i++) {
+    ok = ok && strings[i] != NULL;
+    vfree(strings[i]);
+  }
+  return ok;
+}
+
+static void test_allocation_failures(void) {
+  check_every_allocation_failure(allocate_strings);
+}
+
 void vstring_test(void) {
   RUN_TEST(test_strlen);
   RUN_TEST(test_strcmp);
@@ -153,4 +172,5 @@ void vstring_test(void) {
   RUN_TEST_KNOWN_BUG(test_strtoint, 35);
   RUN_TEST(test_inttostr);
   RUN_TEST_KNOWN_BUG(test_inttostr_int64_min, 26);
+  RUN_TEST(test_allocation_failures);
 }

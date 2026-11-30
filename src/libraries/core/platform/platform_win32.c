@@ -28,6 +28,9 @@ i32 y,
 i32 width,
 i32 height){
   state->internal_state = vallocate(sizeof(windows_state), MEMORY_TAG_GAME);
+  if(state->internal_state == NULL){
+    return FALSE;
+  }
   windows_state* wState = (windows_state*)state->internal_state;
   wState->instance = GetModuleHandleA(0);
 
@@ -183,7 +186,7 @@ b8 enable_virtual_terminal(DWORD output){
 }
 
 void windows_console_write(const char* message, log_level color, DWORD std_handle){
-  char* buffer = platform_allocate(strlen(message)+256, FALSE);
+  char buffer[strlen(message)+256];
   // Fails when the handle isn't a console (e.g. redirected to a pipe or file,
   // as under `meson test` or CI). Write plain text then; never block on a
   // dialog, since there may be no one to dismiss it.
@@ -201,7 +204,6 @@ void windows_console_write(const char* message, log_level color, DWORD std_handl
   // WriteFile works for consoles, pipes and files; WriteConsole only consoles.
   DWORD number_written = 0;
   WriteFile(output, buffer, (DWORD)strlen(buffer), &number_written, NULL);
-  platform_free(buffer, FALSE);
 }
 
 void platform_console_write(const char* message, log_level color){
@@ -248,6 +250,9 @@ LRESULT CALLBACK windows_message_handler(HWND hwnd, UINT uMsg, WPARAM wParam, LP
     case WM_SYSKEYUP:{
       b8 pressed = (uMsg == WM_KEYDOWN || uMsg == WM_SYSKEYDOWN);
       button_data* dat = vallocate(sizeof(button_data), MEMORY_TAG_EVENT_DATA);
+      if(dat == NULL){
+        break; // vmemory has reported it, this input is dropped
+      }
       dat->pressed = pressed;
       dat->button_code = wParam;
       event new_event = {
@@ -255,12 +260,17 @@ LRESULT CALLBACK windows_message_handler(HWND hwnd, UINT uMsg, WPARAM wParam, LP
         .event_data_size = sizeof(button_data),
         .event_data = dat,
       };
-      queue_event(&new_event);
+      if(queue_event(&new_event) == FALSE){
+        vfree(dat);
+      }
     } break;
     case WM_MOUSEMOVE:{
       i32 x_position = GET_X_LPARAM(lParam);
       i32 y_position = GET_Y_LPARAM(lParam);
       mouse_position_data* dat = vallocate(sizeof(mouse_position_data), MEMORY_TAG_EVENT_DATA);
+      if(dat == NULL){
+        break; // vmemory has reported it, this input is dropped
+      }
       dat->x = x_position;
       dat->y = y_position;
       event new_event = {
@@ -268,7 +278,9 @@ LRESULT CALLBACK windows_message_handler(HWND hwnd, UINT uMsg, WPARAM wParam, LP
         .event_data_size = sizeof(mouse_position_data),
         .event_data = dat,
       };
-      queue_event(&new_event);
+      if(queue_event(&new_event) == FALSE){
+        vfree(dat);
+      }
     }break;
     case WM_MOUSEWHEEL:{
       i32 z_delta = GET_WHEEL_DELTA_WPARAM(wParam);
@@ -276,18 +288,26 @@ LRESULT CALLBACK windows_message_handler(HWND hwnd, UINT uMsg, WPARAM wParam, LP
         z_delta = (z_delta < 0) ? -1 : 1;
       }
       mouse_wheel_data* dat = vallocate(sizeof(mouse_wheel_data), MEMORY_TAG_EVENT_DATA);
+      if(dat == NULL){
+        break; // vmemory has reported it, this input is dropped
+      }
       dat->direction = z_delta;
       event new_event = {
         .event_type = ENGINE_MOUSE_WHEEL,
         .event_data_size = sizeof(mouse_wheel_data),
         .event_data = dat,
       };
-      queue_event(&new_event);
+      if(queue_event(&new_event) == FALSE){
+        vfree(dat);
+      }
     } break;
     case WM_SIZE:{
       UINT width = LOWORD(lParam);
       UINT height = HIWORD(lParam);
       resize_data* dat = vallocate(sizeof(resize_data), MEMORY_TAG_EVENT_DATA);
+      if(dat == NULL){
+        break; // vmemory has reported it, this input is dropped
+      }
       dat->height = height;
       dat->width = width;
       event new_event = {
@@ -295,7 +315,9 @@ LRESULT CALLBACK windows_message_handler(HWND hwnd, UINT uMsg, WPARAM wParam, LP
         .event_data_size = sizeof(resize_data),
         .event_data = dat,
       };
-      queue_event(&new_event);
+      if(queue_event(&new_event) == FALSE){
+        vfree(dat);
+      }
     }break;
     case WM_LBUTTONDOWN:
     case WM_MBUTTONDOWN:
@@ -305,6 +327,9 @@ LRESULT CALLBACK windows_message_handler(HWND hwnd, UINT uMsg, WPARAM wParam, LP
     case WM_RBUTTONUP:{
       b8 pressed = (uMsg == WM_LBUTTONDOWN || uMsg == WM_RBUTTONDOWN || uMsg == WM_MBUTTONDOWN);
       mouse_button_data* dat = vallocate(sizeof(mouse_button_data), MEMORY_TAG_EVENT_DATA);
+      if(dat == NULL){
+        break; // vmemory has reported it, this input is dropped
+      }
       dat->x = GET_X_LPARAM(lParam);
       dat->y = GET_Y_LPARAM(lParam);
       dat->pressed = pressed;
@@ -320,11 +345,16 @@ LRESULT CALLBACK windows_message_handler(HWND hwnd, UINT uMsg, WPARAM wParam, LP
         .event_data_size = sizeof(mouse_button_data),
         .event_data = dat,
       };
-      queue_event(&new_event);
+      if(queue_event(&new_event) == FALSE){
+        vfree(dat);
+      }
     } break;
     case WM_XBUTTONDOWN:
     case WM_XBUTTONUP:{
       mouse_button_data* dat = vallocate(sizeof(mouse_button_data), MEMORY_TAG_EVENT_DATA);
+      if(dat == NULL){
+        break; // vmemory has reported it, this input is dropped
+      }
       dat->x = GET_X_LPARAM(lParam);
       dat->y = GET_Y_LPARAM(lParam);
       dat->pressed = (uMsg == WM_XBUTTONDOWN);
@@ -338,7 +368,9 @@ LRESULT CALLBACK windows_message_handler(HWND hwnd, UINT uMsg, WPARAM wParam, LP
         .event_data_size = sizeof(mouse_button_data),
         .event_data = dat,
       };
-      queue_event(&new_event);
+      if(queue_event(&new_event) == FALSE){
+        vfree(dat);
+      }
       return TRUE; //return true as said in the windows api docs
     }
   }
@@ -354,6 +386,11 @@ b8 platform_load_library(const char* libURI, platform_library* outLib){
   }
   u64 size = strlen(libURI)+1;
   outLib->libName = vallocate(size, MEMORY_TAG_APPLICATION);
+  if(outLib->libName == NULL){
+    FreeLibrary((HMODULE)outLib->internal_lib);
+    outLib->internal_lib = NULL;
+    return FALSE;
+  }
   vcopy_memory(outLib->libName, libURI, size);
   return TRUE;
 }

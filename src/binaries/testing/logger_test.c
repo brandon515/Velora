@@ -10,11 +10,8 @@ static void test_short_messages(void) {
   CHECK(TRUE, "logging short messages returns");
 }
 
-/*
- * Tier 2 (logger.c:36): log_output formats the message into a 32000-byte
- * buffer and then sprintf's the level prefix plus that message into another
- * 32000-byte buffer, so a message near the limit overflows the stack.
- */
+// Issue #44: a message near the 32000 character limit left no room for the level
+// prefix, so writing both overflowed the stack. Only ASan can see it.
 static void test_message_at_buffer_limit(void) {
   // vsnprintf keeps 31999 characters, and the 9-character level prefix
   // pushes the second sprintf past 32000.
@@ -29,5 +26,5 @@ static void test_message_at_buffer_limit(void) {
 
 void logger_test(void) {
   RUN_TEST(test_short_messages);
-  RUN_TEST_KNOWN_BUG_WITH(test_message_at_buffer_limit, 44, KNOWN_BUG_SANITIZER_ONLY);
+  RUN_TEST(test_message_at_buffer_limit);
 }

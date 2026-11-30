@@ -40,7 +40,8 @@ typedef enum _memory_tag {
   FOREACH_MEM_TAG(GENERATE_ENUM)
 } memory_tag;
 
-static const char* memory_tag_strings[] ={
+// const, so gcc does not warn about it in files that never use it
+static const char* const memory_tag_strings[] ={
   FOREACH_MEM_TAG(GENERATE_STRING)
 };
 
@@ -65,6 +66,19 @@ VCORE_API void set_memory_failure_handler(memory_failure_logger logger);
  * @param count How many calls fail. 0 cancels any failures still pending
  */
 void vmemory_fail_next_allocations(u64 count);
+
+/*!
+ * @brief Fails vallocate/vreallocate calls by position, counted across every thread from this call on.
+ * Only exists in velora_tests.
+ * @param first The first call to fail, 0 being the next one
+ * @param count How many calls fail in a row. 0 turns this off
+ */
+void vmemory_fail_allocations_from(u64 first, u64 count);
+
+/*!
+ * @brief How many calls have failed because of the last vmemory_fail_allocations_from
+ */
+u64 vmemory_failures_injected(void);
 #endif
 
 VCORE_API void initialize_memory();

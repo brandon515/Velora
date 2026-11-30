@@ -41,6 +41,9 @@ b8 process_json_string(u8 *data, char** out_str, u64 *jsonStrLength){
   byteLength++; // Gotta add the zero termination
   (*jsonStrLength) = (lengthArray-data)+1; // data[jsonStrLength] is the character after the last "
   (*out_str) = vallocate(byteLength, MEMORY_TAG_STRING);
+  if((*out_str) == NULL){
+    return FALSE;
+  }
   char *str = (*out_str);
   u64 inputStrIndex = 0;
   data++;
@@ -208,6 +211,9 @@ b8 process_json_array(u8* data, json_value **out_value, u64 *jsonLength, u64 *ou
     return TRUE;
   }
   darray *jsonValues = darray_new(sizeof(json_value));
+  if(jsonValues == NULL){
+    return FALSE;
+  }
   while(data[index] != ']'){
     json_value arrayElem = {0};
     if(vinttostr((i64)jsonValues->length, &arrayElem.name) == FALSE){
@@ -283,7 +289,11 @@ b8 process_json_array(u8* data, json_value **out_value, u64 *jsonLength, u64 *ou
       arrayElem.dataSize *= sizeof(json_value);
       break;
     }
-    darray_push(jsonValues, &arrayElem);
+    if(darray_push(jsonValues, &arrayElem) == NULL){
+      free_json_value(&arrayElem);
+      free_json_value_darray(jsonValues);
+      return FALSE;
+    }
     index += bytesToIncreaseIndex;
     while(data[index] == ',' || data[index] <= ' '){
       index++;
@@ -291,8 +301,12 @@ b8 process_json_array(u8* data, json_value **out_value, u64 *jsonLength, u64 *ou
   }
   (*jsonLength) = index+1;
   if(jsonValues->length != 0){
-    (*outNumOfItems) = jsonValues->length;
     (*out_value) = vallocate(sizeof(json_value)*jsonValues->length, MEMORY_TAG_JSON);
+    if((*out_value) == NULL){
+      free_json_value_darray(jsonValues);
+      return FALSE;
+    }
+    (*outNumOfItems) = jsonValues->length;
     vcopy_memory((*out_value), jsonValues->data, sizeof(json_value)*jsonValues->length);
   }
   darray_free(jsonValues);
@@ -305,6 +319,9 @@ b8 process_json_object(u8 *data, json_value **out_value, u64 *jsonLength, u64 *o
   }
   u64 index = 1;
   darray *jsonValues = darray_new(sizeof(json_value));
+  if(jsonValues == NULL){
+    return FALSE;
+  }
   while(data[index] != '"' && data[index] != '}'){
     index++;
   }
@@ -400,7 +417,11 @@ b8 process_json_object(u8 *data, json_value **out_value, u64 *jsonLength, u64 *o
       objElem.dataSize *= sizeof(json_value);
       break;
     }
-    darray_push(jsonValues, &objElem);
+    if(darray_push(jsonValues, &objElem) == NULL){
+      free_json_value(&objElem);
+      free_json_value_darray(jsonValues);
+      return FALSE;
+    }
     index += amountToMove;
     while(data[index] == ',' || data[index] <= ' '){
       index++;
@@ -408,8 +429,12 @@ b8 process_json_object(u8 *data, json_value **out_value, u64 *jsonLength, u64 *o
   }
   (*jsonLength) = index+1;
   if(jsonValues->length > 0){
-    (*outNumOfItems) = jsonValues->length;
     (*out_value) = vallocate(sizeof(json_value)*jsonValues->length, MEMORY_TAG_JSON);
+    if((*out_value) == NULL){
+      free_json_value_darray(jsonValues);
+      return FALSE;
+    }
+    (*outNumOfItems) = jsonValues->length;
     vcopy_memory((*out_value), jsonValues->data, sizeof(json_value)*jsonValues->length);
   }
   darray_free(jsonValues);
@@ -432,6 +457,7 @@ b8 import_json_file(const char *uri, json_value *out_value){
     free_velora_file(&jsonFile);
     return FALSE;
   }
+  vzero_memory(out_value, sizeof(json_value));
   out_value->type = VELORA_JSON_OBJECT;
   u64 fileSize = 0;
   u64 numOfItems = 0;
@@ -444,6 +470,11 @@ b8 import_json_file(const char *uri, json_value *out_value){
   const char *rootName = "ROOT";
   u64 strLen = vstrlen(rootName);
   out_value->name = vallocate(strLen+1, MEMORY_TAG_STRING);
+  if(out_value->name == NULL){
+    free_json_value(out_value);
+    vzero_memory(out_value, sizeof(json_value));
+    return FALSE;
+  }
   vcopy_memory(out_value->name, rootName, strLen);
   out_value->name[strLen] = 0;
   return TRUE;
@@ -550,6 +581,9 @@ b8 load_json_string(json_value* obj, const char *name, char **value){
   for(int i = 0; i < len; i++){
     if(obj->data.objectArray[i].type == VELORA_JSON_STRING && vstrcmp(obj->data.objectArray[i].name, name) == TRUE){
       (*value) = vallocate(obj->data.objectArray[i].dataSize, MEMORY_TAG_STRING);
+      if((*value) == NULL){
+        return FALSE;
+      }
       vcopy_memory((*value), obj->data.objectArray[i].data.string, obj->data.objectArray[i].dataSize);
       return TRUE;
     }
@@ -616,10 +650,15 @@ b8 load_json_signed_integer_array(json_value* obj, const char *name, i64 **value
     if(objElem->type == VELORA_JSON_ARRAY && vstrcmp(objElem->name, name) == TRUE){
       u64 arrayLen = objElem->dataSize/sizeof(json_value);
       (*value) = vallocate(arrayLen*sizeof(i64), MEMORY_TAG_JSON);
+      if((*value) == NULL){
+        (*count) = 0;
+        return FALSE;
+      }
       (*count) = arrayLen;
       for(int i = 0; i < arrayLen; i++){
         if(objElem->data.array[i].type != VELORA_JSON_INTEGER){
           vfree((*value));
+          (*value) = NULL;
           (*count) = 0;
           return FALSE;
         }
@@ -641,10 +680,15 @@ b8 load_json_unsigned_integer_array(json_value* obj, const char *name, u64 **val
     if(objElem->type == VELORA_JSON_ARRAY && vstrcmp(objElem->name, name) == TRUE){
       u64 arrayLen = objElem->dataSize/sizeof(json_value);
       (*value) = vallocate(arrayLen*sizeof(u64), MEMORY_TAG_JSON);
+      if((*value) == NULL){
+        (*count) = 0;
+        return FALSE;
+      }
       (*count) = arrayLen;
       for(int i = 0; i < arrayLen; i++){
         if(objElem->data.array[i].type != VELORA_JSON_INTEGER){
           vfree((*value));
+          (*value) = NULL;
           (*count) = 0;
           return FALSE;
         }
@@ -666,6 +710,10 @@ b8 load_json_float_array(json_value* obj, const char *name, f64 **value, u64 *co
     if(objElem->type == VELORA_JSON_ARRAY && vstrcmp(objElem->name, name) == TRUE){
       u64 arrayLen = objElem->dataSize/sizeof(json_value);
       (*value) = vallocate(arrayLen*sizeof(f64), MEMORY_TAG_JSON);
+      if((*value) == NULL){
+        (*count) = 0;
+        return FALSE;
+      }
       (*count) = arrayLen;
       for(int i = 0; i < arrayLen; i++){
         if(objElem->data.array[i].type == VELORA_JSON_DOUBLE){
@@ -695,6 +743,10 @@ b8 load_json_string_array(json_value* obj, const char *name, char ***value, u64 
     if(objElem->type == VELORA_JSON_ARRAY && vstrcmp(objElem->name, name) == TRUE){
       u64 arrayLen = objElem->dataSize/sizeof(json_value);
       (*value) = vallocate(arrayLen*sizeof(char*), MEMORY_TAG_JSON);
+      if((*value) == NULL){
+        (*count) = 0;
+        return FALSE;
+      }
       (*count) = arrayLen;
       for(int i = 0; i < arrayLen; i++){
         if(objElem->data.array[i].type != VELORA_JSON_STRING){
@@ -702,10 +754,20 @@ b8 load_json_string_array(json_value* obj, const char *name, char ***value, u64 
             vfree((*value)[j]);
           }
           vfree((*value));
+          (*value) = NULL;
           (*count) = 0;
           return FALSE;
         }
         (*value)[i] = vallocate(objElem->data.array[i].dataSize, MEMORY_TAG_STRING);
+        if((*value)[i] == NULL){
+          for(int j = 0; j < i; j++){
+            vfree((*value)[j]);
+          }
+          vfree((*value));
+          (*value) = NULL;
+          (*count) = 0;
+          return FALSE;
+        }
         vcopy_memory((*value)[i], objElem->data.array[i].data.string, objElem->data.array[i].dataSize);
       }
       return TRUE;

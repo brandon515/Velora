@@ -35,6 +35,9 @@ i32 y,
 i32 width,
 i32 height){
   state->internal_state = vallocate(sizeof(linux_state), MEMORY_TAG_GAME);
+  if(state->internal_state == NULL){
+    return FALSE;
+  }
   linux_state* lState = (linux_state*)state->internal_state;
   XInitThreads();
   lState->dis = XOpenDisplay(NULL);
@@ -292,6 +295,11 @@ b8 platform_load_library(const char* libURI, platform_library* outLib){
   }
   u64 size = strlen(libURI)+1;
   outLib->libName = vallocate(size, MEMORY_TAG_APPLICATION);
+  if(outLib->libName == NULL){
+    dlclose(outLib->internal_lib);
+    outLib->internal_lib = NULL;
+    return FALSE;
+  }
   vcopy_memory(outLib->libName, libURI, size);
   return TRUE;
 }
