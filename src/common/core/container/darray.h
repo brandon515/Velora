@@ -29,7 +29,7 @@ typedef struct _iterator{
 /*!
  * @brief Creates a new dynamic array on the heap
  * @param stride  The size of each individual item
- * @return A newly allocated dynamic array on the heap
+ * @return A newly allocated dynamic array on the heap, or NULL if it could not be allocated
  */
 VCORE_API darray* darray_new(u64 stride);
 
@@ -37,7 +37,7 @@ VCORE_API darray* darray_new(u64 stride);
  * @brief Copies the data from the pointer given into the end of the dynamic array
  * @param arr Pointer to dynamic array data is being added to
  * @param data  Data pointer to the item being added
- * @return Pointer to the dynamic array
+ * @return Pointer to the dynamic array, or NULL if it could not grow. The array is unchanged then
  */
 VCORE_API darray* darray_push(darray* arr, const void* data);
 
@@ -54,7 +54,7 @@ VCORE_API darray* darray_pop(darray* arr, void* dest);
  * @param arr Pointer to dynamic array
  * @param data  Pointer to data to be inserted
  * @param index Index to place data. index == length appends, like darray_push
- * @return Pointer to darray, returns NULL if index is greater than the length of the array
+ * @return Pointer to darray, returns NULL if index is greater than the length of the array or the array could not grow. The array is unchanged then
  */
 VCORE_API darray* darray_insert(darray* arr, const void* data, u64 index);
 

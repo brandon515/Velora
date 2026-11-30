@@ -12,6 +12,8 @@
 #include "platform_test.h"
 #include "ecs_test.h"
 #include "entry_test.h"
+#include "vimage_test.h"
+#include "vmesh_test.h"
 #include "core/memory/vmemory.h"
 #include "core/logger.h"
 
@@ -39,6 +41,8 @@ static const test_suite suites[] = {
   {"platform", platform_test},
   {"ecs", ecs_test},
   {"entry", entry_test},
+  {"vimage", vimage_test},
+  {"vmesh", vmesh_test},
 };
 
 #define SUITE_COUNT (sizeof(suites) / sizeof(suites[0]))

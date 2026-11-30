@@ -71,14 +71,14 @@ static b8 import_file_internal(const char* uri, u64 extra_bytes, u64* out_size, 
   (*out_size) = file_size+extra_bytes;
   (*out_buffer) = vallocate((*out_size), MEMORY_TAG_FILE);
 
-  b8 retVal = dump_file_contents(file, file_size, (*out_buffer));
+  b8 retVal = (*out_buffer) != NULL && dump_file_contents(file, file_size, (*out_buffer));
   
   if(fclose(file) != 0){
     VWARN("Unable to close file %s", uri);
   }
 
   if(retVal == FALSE){
-    vfree((*out_buffer), (*out_size), MEMORY_TAG_FILE);
+    vfree((*out_buffer));
     (*out_buffer) = NULL;
     (*out_size) = 0;
   }
@@ -98,7 +98,7 @@ b8 get_file_text(const char* uri, velora_file* out_buffer){
 }
 
 void free_velora_file(velora_file *file){
-  vfree(file->contents, file->size, MEMORY_TAG_FILE);
+  vfree(file->contents);
   file->size = 0;
   file->contents = NULL;
 }
@@ -109,6 +109,9 @@ char* get_file_path(const char* uri){
     index = vrfind(uri, '\\');
     if(index == U64_MAX){
       char* ret = vallocate(3, MEMORY_TAG_STRING);
+      if(ret == NULL){
+        return NULL;
+      }
       vcopy_memory(ret, "./", 3);
       return ret;
     }

@@ -23,7 +23,7 @@
  * @param str A pointer to a zero-terminated char array
  * @param startIndex The position of the first letter to include in the substring
  * @param length The length of the desired substring, not including the zero at the end of the string
- * @return A pointer to a heap allocated zero-terminated char array or NULL if startIndex or startIndex+length is beyond the length of the string
+ * @return A pointer to a heap allocated zero-terminated char array or NULL if startIndex or startIndex+length is beyond the length of the string, or the substring could not be allocated
  */
  VCORE_API char* vsubstr(const char* str, u64 startIndex, u64 length);
 
@@ -47,7 +47,7 @@
  * @brief Concatenate two strings into a third heap allocated string
  * @param str1 A pointer to a const char array that will provide the first half of the string
  * @param str2 A pointer to a const char array that will provide the second half of the string
- * @return A pointer to a heap allocated string with data copied from str1 and str2
+ * @return A pointer to a heap allocated string with data copied from str1 and str2, or NULL if it could not be allocated
  */
  VCORE_API char* vconcat(const char *str1, const char* str2);
 

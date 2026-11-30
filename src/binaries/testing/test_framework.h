@@ -127,3 +127,19 @@ b8 write_test_text_file(const char* path, const char* text);
 
 /* Deletes a file made by write_test_file. Missing files are ignored. */
 void remove_test_file(const char* path);
+
+/*
+ * Writes a width x height RGBA PNG whose byte i of pixel data is (u8)(i * 7).
+ * The image data is split into IDAT chunks of at most chunk_size bytes. It is
+ * stored uncompressed in one block, so width * 4 * height + height must be
+ * below 65536.
+ */
+b8 write_test_png(const char* path, u32 width, u32 height, u32 chunk_size);
+
+/*
+ * Runs op over and over, failing a different allocation each time: first only
+ * the nth, then the nth and every one after it. Each run op must return FALSE
+ * if an allocation failed and TRUE if none did, and free everything it
+ * allocated either way.
+ */
+void check_every_allocation_failure(b8 (*op)(void));

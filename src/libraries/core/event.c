@@ -17,13 +17,18 @@ static darray* event_queue = NULL;
 static darray* event_listeners = NULL;
 static u64 listener_id = 0;
 
-void initiate_event_system(){
+b8 initiate_event_system(){
   if(event_queue == NULL){
     event_queue = darray_new(sizeof(event));
   }
   if(event_listeners == NULL){
     event_listeners = darray_new(sizeof(event_listener_data));
   }
+  if(event_queue == NULL || event_listeners == NULL){
+    shutdown_event_system();
+    return FALSE;
+  }
+  return TRUE;
 }
 
 void shutdown_event_system(){
@@ -39,20 +44,26 @@ u64 register_listener(u64 e_type, event_listener func, void* state){
     return U64_MAX;
   }
   u64 ret_id = listener_id;
-  listener_id++;
   event_listener_data dat = {
     .listen_id = ret_id,
     .event_id = e_type,
     .state = state,
     .function = func,
   };
-  darray_push(event_listeners, &dat);
+  if(darray_push(event_listeners, &dat) == NULL){
+    VERROR("Unable to register listener, out of memory");
+    return U64_MAX;
+  }
+  listener_id++;
   return ret_id;
 }
 
-void createEvent(u64 e_type, u64 e_data_size, void *data, event *outEvent){
+b8 createEvent(u64 e_type, u64 e_data_size, void *data, event *outEvent){
   if(e_data_size > 0 && data != NULL){
     void *newEventData = vallocate(e_data_size, MEMORY_TAG_EVENT_DATA);
+    if(newEventData == NULL){
+      return FALSE;
+    }
     vcopy_memory(newEventData, data, e_data_size);
     outEvent->event_data_size = e_data_size;
     outEvent->event_type = e_type;
@@ -62,6 +73,7 @@ void createEvent(u64 e_type, u64 e_data_size, void *data, event *outEvent){
     outEvent->event_data_size = 0;
     outEvent->event_data = NULL;
   }
+  return TRUE;
 }
 
 b8 create_and_queue_event(u64 e_type, u64 e_data_size, void *data){
@@ -70,14 +82,17 @@ b8 create_and_queue_event(u64 e_type, u64 e_data_size, void *data){
     return FALSE;
   }
   event newEvent;
-  createEvent(e_type, e_data_size, data, &newEvent);
-  darray_push(event_queue, &newEvent);
+  VEL_CHECK(createEvent(e_type, e_data_size, data, &newEvent));
+  if(queue_event(&newEvent) == FALSE){
+    vfree(newEvent.event_data);
+    return FALSE;
+  }
   return TRUE;
 }
 
 b8 create_and_fire_event(u64 e_type, u64 e_data_size, void *data){
   event newEvent;
-  createEvent(e_type, e_data_size, data, &newEvent);
+  VEL_CHECK(createEvent(e_type, e_data_size, data, &newEvent));
   return fire_event(&newEvent);
 }
 
@@ -86,7 +101,10 @@ b8 queue_event(event* new_event){
     VERROR("Event system not initilized");
     return FALSE;
   }
-  darray_push(event_queue, new_event);
+  if(darray_push(event_queue, new_event) == NULL){
+    VERROR("Unable to queue event, out of memory");
+    return FALSE;
+  }
   return TRUE;
 }
 
@@ -131,7 +149,7 @@ b8 fire_event(event* new_event){
     }
   }
   if(new_event->event_data_size != 0){
-    vfree(new_event->event_data, new_event->event_data_size, MEMORY_TAG_EVENT_DATA);
+    vfree(new_event->event_data);
   }
   return TRUE;
 }

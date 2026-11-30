@@ -35,12 +35,15 @@ i32 y,
 i32 width,
 i32 height){
   state->internal_state = vallocate(sizeof(linux_state), MEMORY_TAG_GAME);
+  if(state->internal_state == NULL){
+    return FALSE;
+  }
   linux_state* lState = (linux_state*)state->internal_state;
   XInitThreads();
   lState->dis = XOpenDisplay(NULL);
   if(lState->dis == NULL){
     platform_console_write("Unable to connect to XLib display server", LOG_LEVEL_FATAL);
-    vfree(state->internal_state, sizeof(linux_state), MEMORY_TAG_GAME);
+    vfree(state->internal_state);
     state->internal_state = NULL;
     return FALSE;
   }
@@ -127,7 +130,7 @@ void platform_shutdown(platform_state* state){
   #ifndef VULKAN_RENDER // vulkan actually handles the closing of the display internally
   XCloseDisplay(lState->dis);
   #endif
-  vfree(lState, sizeof(linux_state), MEMORY_TAG_GAME);
+  vfree(lState);
   state->internal_state = NULL;
 }
 
@@ -292,6 +295,11 @@ b8 platform_load_library(const char* libURI, platform_library* outLib){
   }
   u64 size = strlen(libURI)+1;
   outLib->libName = vallocate(size, MEMORY_TAG_APPLICATION);
+  if(outLib->libName == NULL){
+    dlclose(outLib->internal_lib);
+    outLib->internal_lib = NULL;
+    return FALSE;
+  }
   vcopy_memory(outLib->libName, libURI, size);
   return TRUE;
 }
@@ -308,7 +316,7 @@ b8 platform_free_library(platform_library* library){
     VERROR("Error is %s", dlerror());
     retVal = FALSE;
   }
-  vfree(library->libName, strlen(library->libName)+1, MEMORY_TAG_APPLICATION);
+  vfree(library->libName);
   library->libName = NULL;
   library->internal_lib = NULL;
   return retVal;

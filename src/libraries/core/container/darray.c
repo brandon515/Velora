@@ -7,9 +7,15 @@
 
 darray* darray_new(u64 stride){
   darray* ret_arr = vallocate(sizeof(darray), MEMORY_TAG_DARRAY);
+  if(ret_arr == NULL){
+    return NULL;
+  }
   u64 size_in_bytes = STARTING_LENGTH*stride;
   ret_arr->data = vallocate(size_in_bytes, MEMORY_TAG_DARRAY);
-  vzero_memory(ret_arr->data, size_in_bytes);
+  if(ret_arr->data == NULL){
+    vfree(ret_arr);
+    return NULL;
+  }
   ret_arr->cap = STARTING_LENGTH;
   ret_arr->length = 0;
   ret_arr->stride = stride;
@@ -18,9 +24,8 @@ darray* darray_new(u64 stride){
 
 darray* darray_reallocate(darray* arr){
   u64 new_cap = arr->cap*REALLOCATE_MULTIPLIER;
-  u64 current_mem_size = arr->cap*arr->stride;
   u64 new_mem_size = new_cap*arr->stride;
-  void* ret = vreallocate(arr->data, current_mem_size, new_mem_size, MEMORY_TAG_DARRAY);
+  void* ret = vreallocate(arr->data, new_mem_size);
   if(ret == NULL){
     return NULL;
   }
@@ -33,6 +38,9 @@ darray* darray_push(darray* arr, const void* data){
   darray* ret_arr = arr;
   if(ret_arr->length+1 >= ret_arr->cap){
     ret_arr = darray_reallocate(arr);
+    if(ret_arr == NULL){
+      return NULL;
+    }
   }
   vcopy_memory(ret_arr->data+(ret_arr->length*ret_arr->stride), data, ret_arr->stride);
   ret_arr->length++;
@@ -61,6 +69,9 @@ darray* darray_insert(darray* arr, const void* data, u64 index){
   darray* ret_arr = arr;
   if(arr->length+1 >= arr->cap){
     ret_arr = darray_reallocate(arr);
+    if(ret_arr == NULL){
+      return NULL;
+    }
   }
   u8* base = (u8*)ret_arr->data;
   u64 mem_location = ret_arr->stride*index;
@@ -99,8 +110,11 @@ darray* darray_delete(darray* arr, u64 index){
 }
 
 void darray_free(darray* arr){
-  vfree(arr->data, arr->cap*arr->stride, MEMORY_TAG_DARRAY);
-  vfree(arr, sizeof(darray), MEMORY_TAG_DARRAY);
+  if(arr == NULL){
+    return;
+  }
+  vfree(arr->data);
+  vfree(arr);
 }
 
 void darray_clear(darray* arr){

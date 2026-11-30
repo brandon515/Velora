@@ -35,6 +35,9 @@ char* vsubstr(const char* str, u64 startIndex, u64 length){
     return NULL;
   }
   char* retStr = vallocate(length+1, MEMORY_TAG_STRING);
+  if(retStr == NULL){
+    return NULL;
+  }
   vcopy_memory(retStr, str+startIndex, length);
   retStr[length] = 0;
   return retStr;
@@ -46,6 +49,9 @@ char* vconcat(const char *str1, const char* str2){
   u64 stringLength = str1Len+str2Len;
   u64 memorySize = stringLength + 1; //account for the 0 termination
   char* buf = vallocate(memorySize, MEMORY_TAG_STRING);
+  if(buf == NULL){
+    return NULL;
+  }
   vcopy_memory(buf, str1, str1Len);
   vcopy_memory(buf+str1Len, str2, str2Len);
   buf[stringLength] = 0;
@@ -100,6 +106,9 @@ b8 vinttostr(i64 in, char **out_str){
     const char *zeroStr = "0";
     u64 strMemLength = vstrlen(zeroStr)+1;
     (*out_str) = vallocate(strMemLength, MEMORY_TAG_STRING);
+    if((*out_str) == NULL){
+      return FALSE;
+    }
     vcopy_memory((*out_str), zeroStr, strMemLength);
     return TRUE;
   }
@@ -114,6 +123,9 @@ b8 vinttostr(i64 in, char **out_str){
     digitLength++;
   }
   (*out_str) = vallocate(digitLength+1, MEMORY_TAG_STRING);
+  if((*out_str) == NULL){
+    return FALSE;
+  }
   (*out_str)[digitLength] = 0;
   scratchValue = in;
   if(scratchValue < 0){

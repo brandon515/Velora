@@ -35,6 +35,7 @@ typedef struct _velora_loop_state {
  * Runs the application: init, then frames until the application's frame
  * returns FALSE or an ENGINE_CLOSE_GAME event arrives, then exit.
  * The event system must be running. Returns FALSE if init fails, in which
- * case frame and exit are not called.
+ * case frame and exit are not called, or if the close listener can't be
+ * registered, in which case exit is.
  */
 b8 velora_run_application(velora_loop_state* loop, const velora_app_callbacks* app, const velora_frame_hooks* hooks, int argc, char** argv);

@@ -1,5 +1,7 @@
 #include "ecs_test.h"
 #include "test_framework.h"
+#include "ecs/vskin.h"
+#include "assets/vgltf.h"
 #include "ecs/vecs.h"
 #include "ecs/vtransform.h"
 
@@ -249,6 +251,57 @@ static void test_model_matrix_with_parent(void) {
   CHECK(vec3_near(p, 13, 0, 0), "parent translation is not scaled by the child");
 }
 
+static b8 attach_components(void) {
+  if(initilize_entity_component_system() == FALSE) {
+    return FALSE;
+  }
+  b8 ok = TRUE;
+  for(u64 i = 0; i < 40 && ok; i++) {
+    u64 entity = 40 - i; // descending, so attach inserts instead of appending
+    ok = register_empty_transform(entity, NULL);
+    CHECK((get_transform_component(entity) != NULL) == ok, "a failed attach adds nothing");
+  }
+  for(u64 i = 0; i < 40 && ok; i++) {
+    u64 value = i;
+    ok = attach_component(VELORA_COMPONENT_CAMERA, i, sizeof(value), &value);
+  }
+  shutdown_entity_component_system();
+  return ok;
+}
+
+static void test_allocation_failures(void) {
+  check_every_allocation_failure(attach_components);
+}
+
+// Two joints, the second a child of the first, with a matrix accessor.
+static b8 import_skin(void) {
+  static f32 matrices[32];
+  gltf_buffer buffer = {.buffer = (u8*)matrices, .size = sizeof(matrices)};
+  gltf_buffer_view view = {.size = sizeof(matrices)};
+  gltf_accessor accessor = {.componentType = GLTF_FLOAT, .type = "MAT4", .count = 2};
+  u64 children[1] = {1};
+  u64 joints[2] = {0, 1};
+  gltf_node nodes[2] = {{.children = children, .childCount = 1}, {0}};
+  gltf_skin skin = {.joints = joints, .jointCount = 2, .inverseBindMatrices = 0};
+  gltf_object gltf = {
+    .buffers = &buffer, .bufferCount = 1,
+    .bufferViews = &view, .bufferViewCount = 1,
+    .accessors = &accessor, .accessorCount = 1,
+    .nodes = nodes, .nodeCount = 2,
+    .skins = &skin, .skinCount = 1,
+  };
+  vskin out = {0};
+  b8 ok = vskin_from_gltf(&gltf, 0, &out);
+  if(ok) {
+    free_vskin(&out);
+  }
+  return ok;
+}
+
+static void test_skin_allocation_failures(void) {
+  check_every_allocation_failure(import_skin);
+}
+
 void ecs_test(void) {
   RUN_TEST(test_init_and_shutdown);
   RUN_TEST(test_calls_before_init_fail);
@@ -266,4 +319,6 @@ void ecs_test(void) {
   RUN_TEST(test_model_matrix_no_parent);
   RUN_TEST_KNOWN_BUG(test_model_matrix_with_parent, 19);
   RUN_TEST(test_delete_entity_out_of_range);
+  RUN_TEST(test_allocation_failures);
+  RUN_TEST(test_skin_allocation_failures);
 }

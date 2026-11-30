@@ -9,7 +9,7 @@
 
 static void free_string(char* s) {
   if(s != NULL) {
-    vfree(s, vstrlen(s) + 1, MEMORY_TAG_STRING);
+    vfree(s);
   }
 }
 
@@ -129,6 +129,29 @@ static void test_get_file_path_of_bare_name_is_freeable(void) {
   }
 }
 
+#define OOM_PATH "vt_file_oom.txt"
+
+static b8 read_files(void) {
+  velora_file contents = {0};
+  velora_file text = {0};
+  b8 read_contents = get_file_contents(OOM_PATH, &contents);
+  b8 read_text = get_file_text(OOM_PATH, &text);
+  CHECK(read_contents || (contents.contents == NULL && contents.size == 0), "a failed read leaves the file empty");
+  CHECK(read_text || (text.contents == NULL && text.size == 0), "a failed read leaves the file empty");
+  char* path = get_file_path("cube.gltf");
+  b8 ok = read_contents && read_text && path != NULL;
+  vfree(path);
+  free_velora_file(&contents);
+  free_velora_file(&text);
+  return ok;
+}
+
+static void test_allocation_failures(void) {
+  REQUIRE(write_test_text_file(OOM_PATH, "hello"), "write test file");
+  check_every_allocation_failure(read_files);
+  remove_test_file(OOM_PATH);
+}
+
 void vfile_test(void) {
   RUN_TEST(test_read_file_contents);
   RUN_TEST(test_read_empty_file);
@@ -140,4 +163,5 @@ void vfile_test(void) {
   RUN_TEST(test_get_file_path);
   RUN_TEST(test_get_file_path_of_directory);
   RUN_TEST(test_get_file_path_of_bare_name_is_freeable);
+  RUN_TEST(test_allocation_failures);
 }

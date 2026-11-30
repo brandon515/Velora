@@ -1,6 +1,7 @@
 #include "core/logger.h"
 #include "core/asserts.h"
 #include "core/platform/platform.h"
+#include "core/memory/vmemory.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -8,13 +9,17 @@
 
 #define OUTPUT_LENGTH 32000
 
+static void log_memory_failure(const memory_failure *failure){
+  VERROR("Memory operation failed, requested %llu bytes on memory_tag %s. Error code: %llu", failure->requested, memory_tag_strings[failure->tag], failure->error_code);
+}
+
 b8 initialize_logging(){
-  // TODO: create log file
+  set_memory_failure_handler(log_memory_failure);
   return TRUE;
 }
 
 void shutdown_logging(){
-  // TODO: Cleanup any detritus from logging system
+  set_memory_failure_handler(NULL);
 }
 
 void log_output(log_level level, const char* message, ...){
@@ -32,8 +37,9 @@ void log_output(log_level level, const char* message, ...){
   vsnprintf(fmt_message, sizeof(fmt_message), message, arg_ptr);
   va_end(arg_ptr);
 
-  char out_message[OUTPUT_LENGTH];
-  sprintf(out_message, "%s%s", level_strings[level], fmt_message);
+  // Room for the level prefix in front of the longest message
+  char out_message[OUTPUT_LENGTH+16];
+  snprintf(out_message, sizeof(out_message), "%s%s", level_strings[level], fmt_message);
 
   if(is_error){
     platform_console_write_error(out_message, level);

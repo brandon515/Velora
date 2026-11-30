@@ -9,6 +9,9 @@ b8 initilize_entity_component_system(){
     return FALSE;
   }
   componentLists.list = darray_new(sizeof(vcomponent_list));
+  if(componentLists.list == NULL){
+    return FALSE;
+  }
   for(int i = 0; i < VELORA_MAX_OBJECTS; i++){
     componentLists.entities[i] = 0;
   }
@@ -67,14 +70,24 @@ b8 attach_component(vcomponent_type compType, u64 entityID, u64 dataSize, void *
     .dataSize = dataSize,
     .entityID = entityID,
   };
+  if(newComp.data == NULL){
+    return FALSE;
+  }
   vcopy_memory(newComp.data, data, dataSize);
   if(get_component_list(&compTypeList, compType) == FALSE){
     vcomponent_list newList = {
       .type = compType,
       .data = darray_new(sizeof(vcomponent)),
     };
-    darray_push(newList.data, &newComp);
-    darray_push(componentLists.list, &newList);
+    if(
+      newList.data == NULL ||
+      darray_push(newList.data, &newComp) == NULL ||
+      darray_push(componentLists.list, &newList) == NULL
+    ){
+      darray_free(newList.data);
+      vfree(newComp.data);
+      return FALSE;
+    }
     componentLists.entities[entityID] += 1;
     return TRUE;
   }
@@ -82,24 +95,30 @@ b8 attach_component(vcomponent_type compType, u64 entityID, u64 dataSize, void *
   vcomponent *comp;
   while(iterator_next(&it, (void**)&comp)){
     if(comp->entityID == newComp.entityID){
-      vfree(newComp.data, newComp.dataSize, MEMORY_TAG_ECS);
+      vfree(newComp.data);
       return FALSE;
     }
     if(comp->entityID > newComp.entityID){
       u64 i = iterator_index_of_last_Item(&it);
-      darray_insert(compTypeList.data, &newComp, i);
+      if(darray_insert(compTypeList.data, &newComp, i) == NULL){
+        vfree(newComp.data);
+        return FALSE;
+      }
       componentLists.entities[entityID] += 1;
       return TRUE;
     }
   }
   // If we got here, that means comp has the highest entityID in the list, just push it to the end
-  darray_push(compTypeList.data, &newComp);
+  if(darray_push(compTypeList.data, &newComp) == NULL){
+    vfree(newComp.data);
+    return FALSE;
+  }
   componentLists.entities[entityID] += 1;
   return TRUE;
 }
 
 void free_component(vcomponent comp){
-  vfree(comp.data, comp.dataSize, MEMORY_TAG_ECS);
+  vfree(comp.data);
 }
 
 void free_component_list(vcomponent_list compList){

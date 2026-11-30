@@ -25,7 +25,7 @@ static b8 parse(const char* text, json_value* out) {
 
 static void free_loaded_string(char* s) {
   if(s != NULL) {
-    vfree(s, vstrlen(s) + 1, MEMORY_TAG_STRING);
+    vfree(s);
   }
 }
 
@@ -113,7 +113,7 @@ static void test_whitespace_and_newlines(void) {
   u64 count = 0;
   CHECK(load_json_unsigned_integer_array(&root, "b", &arr, &count) && count == 2, "array split over lines");
   if(arr != NULL) {
-    vfree(arr, count * sizeof(u64), MEMORY_TAG_JSON);
+    vfree(arr);
   }
   free_json_value(&root);
 }
@@ -125,11 +125,11 @@ static void test_integer_arrays(void) {
   u64 count = 0;
   REQUIRE(load_json_unsigned_integer_array(&root, "u", &u, &count), "unsigned array");
   CHECK(count == 3 && u[0] == 1 && u[1] == 2 && u[2] == 3, "unsigned array values");
-  vfree(u, count * sizeof(u64), MEMORY_TAG_JSON);
+  vfree(u);
   i64* i = NULL;
   REQUIRE(load_json_signed_integer_array(&root, "i", &i, &count), "signed array");
   CHECK(count == 3 && i[0] == -1 && i[1] == 0 && i[2] == 5, "signed array values");
-  vfree(i, count * sizeof(i64), MEMORY_TAG_JSON);
+  vfree(i);
   free_json_value(&root);
 }
 
@@ -140,7 +140,7 @@ static void test_float_array_of_doubles(void) {
   u64 count = 0;
   REQUIRE(load_json_float_array(&root, "f", &f, &count), "float array loads");
   CHECK(count == 3 && f[0] == 0.5 && f[1] == -1.25 && f[2] == 2.0, "float array values");
-  vfree(f, count * sizeof(f64), MEMORY_TAG_JSON);
+  vfree(f);
   free_json_value(&root);
 }
 
@@ -156,13 +156,13 @@ static void test_float_array_accepts_integers(void) {
   CHECK(load_json_float_array(&root, "q", &f, &count) == TRUE, "float array of integers loads");
   if(f != NULL && count == 4) {
     CHECK(f[0] == 0 && f[3] == 1, "integers converted to doubles");
-    vfree(f, count * sizeof(f64), MEMORY_TAG_JSON);
+    vfree(f);
   }
   f = NULL;
   CHECK(load_json_float_array(&root, "mixed", &f, &count) == TRUE, "mixed integer/double array loads");
   if(f != NULL && count == 2) {
     CHECK(f[0] == 1 && f[1] == 2.5, "mixed values");
-    vfree(f, count * sizeof(f64), MEMORY_TAG_JSON);
+    vfree(f);
   }
   free_json_value(&root);
 }
@@ -177,7 +177,7 @@ static void test_string_array(void) {
   for(u64 k = 0; k < count; k++) {
     free_loaded_string(s[k]);
   }
-  vfree(s, count * sizeof(char*), MEMORY_TAG_JSON);
+  vfree(s);
   free_json_value(&root);
 }
 
@@ -310,6 +310,60 @@ static void test_truncated_input_fails_cleanly(void) {
   CHECK(parse("{\"a\"", &root) == FALSE, "missing colon is rejected");
 }
 
+static b8 parse_and_load(void) {
+  json_value root = {0};
+  if(import_json_file(JSON_PATH, &root) == FALSE) {
+    return FALSE;
+  }
+  char* string = NULL;
+  u64* unsigned_array = NULL;
+  i64* signed_array = NULL;
+  f64* float_array = NULL;
+  char** string_array = NULL;
+  u64 counts[4] = {0};
+  b8 ok = load_json_string(&root, "s", &string);
+  ok = load_json_unsigned_integer_array(&root, "i", &unsigned_array, &counts[0]) && ok;
+  ok = load_json_signed_integer_array(&root, "i", &signed_array, &counts[1]) && ok;
+  ok = load_json_float_array(&root, "f", &float_array, &counts[2]) && ok;
+  ok = load_json_string_array(&root, "t", &string_array, &counts[3]) && ok;
+  CHECK((string_array == NULL) == (counts[3] == 0), "a failed array load leaves no items");
+  for(u64 i = 0; i < counts[3]; i++) {
+    vfree(string_array[i]);
+  }
+  vfree(string);
+  vfree(unsigned_array);
+  vfree(signed_array);
+  vfree(float_array);
+  vfree(string_array);
+  free_json_value(&root);
+  return ok;
+}
+
+static void test_allocation_failures(void) {
+  REQUIRE(write_test_text_file(JSON_PATH,
+    "{\"s\": \"text\", \"i\": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], \"f\": [0.5, 1], \"t\": [\"a\", \"b\", \"c\"],"
+    " \"o\": {\"a\": [[1], {\"b\": null}], \"c\": true, \"d\": {}}}"), "write json");
+  check_every_allocation_failure(parse_and_load);
+  remove_test_file(JSON_PATH);
+}
+
+// These used to leave the pointer to a block they had already freed.
+static void test_mixed_arrays_leave_value_null(void) {
+  json_value root;
+  REQUIRE(parse("{\"a\": [0, \"x\"], \"s\": [\"x\", 0]}", &root) == TRUE, "parses");
+  u64 count = 99;
+  u64* u = (u64*)&count;
+  i64* i = (i64*)&count;
+  f64* f = (f64*)&count;
+  char** s = (char**)&count;
+  u64 u_count = 9, i_count = 9, f_count = 9, s_count = 9;
+  CHECK(load_json_unsigned_integer_array(&root, "a", &u, &u_count) == FALSE && u == NULL && u_count == 0, "unsigned array");
+  CHECK(load_json_signed_integer_array(&root, "a", &i, &i_count) == FALSE && i == NULL && i_count == 0, "signed array");
+  CHECK(load_json_float_array(&root, "a", &f, &f_count) == FALSE && f == NULL && f_count == 0, "float array");
+  CHECK(load_json_string_array(&root, "s", &s, &s_count) == FALSE && s == NULL && s_count == 0, "string array");
+  free_json_value(&root);
+}
+
 void vjson_test(void) {
   RUN_TEST(test_missing_file);
   RUN_TEST(test_scalars);
@@ -332,4 +386,6 @@ void vjson_test(void) {
   RUN_TEST(test_malformed_null_in_object_is_rejected);
   RUN_TEST(test_malformed_null_in_array_is_rejected);
   RUN_TEST(test_truncated_input_fails_cleanly);
+  RUN_TEST(test_allocation_failures);
+  RUN_TEST(test_mixed_arrays_leave_value_null);
 }
