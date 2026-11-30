@@ -3,6 +3,7 @@
 #include "defines.h"
 #include "core/core_api.h"
 
+
 #define FOREACH_MEM_TAG(MEM_TAG)          \
   MEM_TAG(MEMORY_TAG_UNKNOWN)             \
   MEM_TAG(MEMORY_TAG_ARRAY)               \
@@ -28,7 +29,8 @@
   MEM_TAG(MEMORY_TAG_IMAGE)               \
   MEM_TAG(MEMORY_TAG_JSON)                \
   MEM_TAG(MEMORY_TAG_FILE)                \
-  MEM_TAG(MEMORY_TAG_ECS)                \
+  MEM_TAG(MEMORY_TAG_ECS)                 \
+  MEM_TAG(MEMORY_TAG_LOGGER)              \
   MEM_TAG(MEMORY_TAG_END_TAG)             \
 
 #define GENERATE_ENUM(ENUM) ENUM,
@@ -45,8 +47,10 @@ static const char* memory_tag_strings[] ={
 VCORE_API void initialize_memory();
 VCORE_API void shutdown_memory();
 
+VCORE_API void* vallocate_raw(u64 size, memory_tag tag, u8 *out_error_code);
 VCORE_API void* vallocate(u64 size, memory_tag tag);
 VCORE_API void vfree(void* block, u64 size, memory_tag tag);
+VCORE_API void vfree_raw(void* block, u64 size, memory_tag tag);
 VCORE_API void* vreallocate(void *block, u64 old_size, u64 new_size, memory_tag tag);
 VCORE_API void* vzero_memory(void* block, u64 size);
 VCORE_API void* vcopy_memory(void* dest, const void* src, u64 size);
