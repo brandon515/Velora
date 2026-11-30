@@ -14,9 +14,11 @@ endforeach
 # machines with no GPU. VELORA_CORE_BUILD, VELORA_ASSETS_BUILD and
 # VELORA_ECS_BUILD are defined because those sources are compiled into this
 # executable rather than imported from the DLLs.
+# VELORA_MEMORY_FAULT_INJECTION adds vmemory_fail_next_allocations, so tests can
+# make an allocation fail (asking for too much memory aborts under ASan).
 # RUN_TEST_KNOWN_BUG_SANITIZER tests only run in an ASan/UBSan build. The
 # option is a string ('none') before Meson 1.8 and an array ([]) after.
-test_c_args = ['-g', '-Wvarargs', '-Wall', '-Werror', '-DVELORA_CORE_BUILD', '-DVELORA_ASSETS_BUILD', '-DVELORA_ECS_BUILD']
+test_c_args = ['-g', '-Wvarargs', '-Wall', '-Werror', '-DVELORA_CORE_BUILD', '-DVELORA_ASSETS_BUILD', '-DVELORA_ECS_BUILD', '-DVELORA_MEMORY_FAULT_INJECTION']
 if '@0@'.format(get_option('b_sanitize')) not in ['none', '[]', '']
   test_c_args += '-DVELORA_TEST_SANITIZERS'
 endif

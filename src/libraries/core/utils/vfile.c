@@ -78,7 +78,7 @@ static b8 import_file_internal(const char* uri, u64 extra_bytes, u64* out_size, 
   }
 
   if(retVal == FALSE){
-    vfree((*out_buffer), (*out_size), MEMORY_TAG_FILE);
+    vfree((*out_buffer));
     (*out_buffer) = NULL;
     (*out_size) = 0;
   }
@@ -98,7 +98,7 @@ b8 get_file_text(const char* uri, velora_file* out_buffer){
 }
 
 void free_velora_file(velora_file *file){
-  vfree(file->contents, file->size, MEMORY_TAG_FILE);
+  vfree(file->contents);
   file->size = 0;
   file->contents = NULL;
 }

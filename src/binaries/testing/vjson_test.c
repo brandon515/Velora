@@ -25,7 +25,7 @@ static b8 parse(const char* text, json_value* out) {
 
 static void free_loaded_string(char* s) {
   if(s != NULL) {
-    vfree(s, vstrlen(s) + 1, MEMORY_TAG_STRING);
+    vfree(s);
   }
 }
 
@@ -113,7 +113,7 @@ static void test_whitespace_and_newlines(void) {
   u64 count = 0;
   CHECK(load_json_unsigned_integer_array(&root, "b", &arr, &count) && count == 2, "array split over lines");
   if(arr != NULL) {
-    vfree(arr, count * sizeof(u64), MEMORY_TAG_JSON);
+    vfree(arr);
   }
   free_json_value(&root);
 }
@@ -125,11 +125,11 @@ static void test_integer_arrays(void) {
   u64 count = 0;
   REQUIRE(load_json_unsigned_integer_array(&root, "u", &u, &count), "unsigned array");
   CHECK(count == 3 && u[0] == 1 && u[1] == 2 && u[2] == 3, "unsigned array values");
-  vfree(u, count * sizeof(u64), MEMORY_TAG_JSON);
+  vfree(u);
   i64* i = NULL;
   REQUIRE(load_json_signed_integer_array(&root, "i", &i, &count), "signed array");
   CHECK(count == 3 && i[0] == -1 && i[1] == 0 && i[2] == 5, "signed array values");
-  vfree(i, count * sizeof(i64), MEMORY_TAG_JSON);
+  vfree(i);
   free_json_value(&root);
 }
 
@@ -140,7 +140,7 @@ static void test_float_array_of_doubles(void) {
   u64 count = 0;
   REQUIRE(load_json_float_array(&root, "f", &f, &count), "float array loads");
   CHECK(count == 3 && f[0] == 0.5 && f[1] == -1.25 && f[2] == 2.0, "float array values");
-  vfree(f, count * sizeof(f64), MEMORY_TAG_JSON);
+  vfree(f);
   free_json_value(&root);
 }
 
@@ -156,13 +156,13 @@ static void test_float_array_accepts_integers(void) {
   CHECK(load_json_float_array(&root, "q", &f, &count) == TRUE, "float array of integers loads");
   if(f != NULL && count == 4) {
     CHECK(f[0] == 0 && f[3] == 1, "integers converted to doubles");
-    vfree(f, count * sizeof(f64), MEMORY_TAG_JSON);
+    vfree(f);
   }
   f = NULL;
   CHECK(load_json_float_array(&root, "mixed", &f, &count) == TRUE, "mixed integer/double array loads");
   if(f != NULL && count == 2) {
     CHECK(f[0] == 1 && f[1] == 2.5, "mixed values");
-    vfree(f, count * sizeof(f64), MEMORY_TAG_JSON);
+    vfree(f);
   }
   free_json_value(&root);
 }
@@ -177,7 +177,7 @@ static void test_string_array(void) {
   for(u64 k = 0; k < count; k++) {
     free_loaded_string(s[k]);
   }
-  vfree(s, count * sizeof(char*), MEMORY_TAG_JSON);
+  vfree(s);
   free_json_value(&root);
 }
 

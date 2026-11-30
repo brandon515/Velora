@@ -6,7 +6,7 @@
 
 static void free_string(char* str) {
   if(str != NULL) {
-    vfree(str, vstrlen(str) + 1, MEMORY_TAG_STRING);
+    vfree(str);
   }
 }
 

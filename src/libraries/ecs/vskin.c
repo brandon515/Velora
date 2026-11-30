@@ -29,11 +29,11 @@ b8 vskin_from_gltf(gltf_object* gltf, u64 skinIndex, vskin* outSkin){
     VEL_CHECK(gltf_accessor_get_element_count(gltf, skin.inverseBindMatrices, &matrixCount));
     if(matrixCount != scratchSkin.jointCount){
       VERROR("Skin has %llu joints but %llu inverse bind matrices, the counts must match", scratchSkin.jointCount, matrixCount);
-      vfree(scratchSkin.joints, scratchSkin.jointCount*sizeof(vjoint), MEMORY_TAG_RENDERER);
+      vfree(scratchSkin.joints);
       return FALSE;
     }
     if(gltf_accessor_get_mat4_array(gltf, skin.inverseBindMatrices, inverseBindMatrices) == FALSE){
-      vfree(scratchSkin.joints, scratchSkin.jointCount*sizeof(vjoint), MEMORY_TAG_RENDERER);
+      vfree(scratchSkin.joints);
       return FALSE;
     }
   }
@@ -42,7 +42,7 @@ b8 vskin_from_gltf(gltf_object* gltf, u64 skinIndex, vskin* outSkin){
     u64 nodeIndex = skin.joints[i];
     if(nodeIndex >= gltf->nodeCount){
       VERROR("Joint %d in the skin references node %llu which is out of bounds, max index is %llu", i, nodeIndex, gltf->nodeCount-1);
-      vfree(scratchSkin.joints, scratchSkin.jointCount*sizeof(vjoint), MEMORY_TAG_RENDERER);
+      vfree(scratchSkin.joints);
       return FALSE;
     }
     gltf_node node = gltf->nodes[nodeIndex];
@@ -76,5 +76,5 @@ b8 vskin_from_gltf(gltf_object* gltf, u64 skinIndex, vskin* outSkin){
 }
 
 void free_vskin(vskin* skin){
-  vfree(skin->joints, skin->jointCount*sizeof(vjoint), MEMORY_TAG_RENDERER);
+  vfree(skin->joints);
 }

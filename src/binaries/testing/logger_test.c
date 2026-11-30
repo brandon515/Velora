@@ -23,7 +23,7 @@ static void test_message_at_buffer_limit(void) {
   vset_memory(message, 'x', LEN);
   message[LEN] = 0;
   VINFO("%s", message);
-  vfree(message, LEN + 1, MEMORY_TAG_APPLICATION);
+  vfree(message);
   CHECK(TRUE, "logging a message near the 32000 character limit returns without overflowing");
 }
 

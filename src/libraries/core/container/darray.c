@@ -18,9 +18,8 @@ darray* darray_new(u64 stride){
 
 darray* darray_reallocate(darray* arr){
   u64 new_cap = arr->cap*REALLOCATE_MULTIPLIER;
-  u64 current_mem_size = arr->cap*arr->stride;
   u64 new_mem_size = new_cap*arr->stride;
-  void* ret = vreallocate(arr->data, current_mem_size, new_mem_size, MEMORY_TAG_DARRAY);
+  void* ret = vreallocate(arr->data, new_mem_size);
   if(ret == NULL){
     return NULL;
   }
@@ -99,8 +98,8 @@ darray* darray_delete(darray* arr, u64 index){
 }
 
 void darray_free(darray* arr){
-  vfree(arr->data, arr->cap*arr->stride, MEMORY_TAG_DARRAY);
-  vfree(arr, sizeof(darray), MEMORY_TAG_DARRAY);
+  vfree(arr->data);
+  vfree(arr);
 }
 
 void darray_clear(darray* arr){

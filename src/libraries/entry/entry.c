@@ -83,7 +83,7 @@ int main(int argc, char* argv[]){
   shutdown_entity_component_system();
   platform_shutdown(&engine_state->platform);
   shutdown_event_system();
-  vfree(engine_state, sizeof(velora_state), MEMORY_TAG_APPLICATION);
+  vfree(engine_state);
   shutdown_logging();
   shutdown_memory();
   return 0;

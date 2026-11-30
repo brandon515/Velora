@@ -251,7 +251,7 @@ static void test_large_array_does_not_overflow_stack(void) {
   CHECK(first != NULL && first[0] == 3, "element 3 is first after removing three");
 
   darray_free(arr);
-  vfree(element, stride, MEMORY_TAG_APPLICATION);
+  vfree(element);
 }
 
 void darray_test(void) {

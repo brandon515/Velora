@@ -42,8 +42,8 @@ b8 vmesh_from_gltf(gltf_object *obj, u64 meshIndex, vmesh *outMesh){
     VEL_CHECK(gltf_accessor_get_element_count(obj, prim.indicies, &scratchMesh.indexCount));
     scratchMesh.indicies = vallocate(scratchMesh.indexCount*sizeof(u32), MEMORY_TAG_RENDERER);
     if(gltf_accessor_get_u32_array(obj, prim.indicies, scratchMesh.indicies) == FALSE){
-      vfree(scratchMesh.vertices, scratchMesh.vertexCount*sizeof(vertex), MEMORY_TAG_RENDERER);
-      vfree(scratchMesh.indicies, scratchMesh.indexCount*sizeof(u32), MEMORY_TAG_RENDERER);
+      vfree(scratchMesh.vertices);
+      vfree(scratchMesh.indicies);
       return FALSE;
     }
     vmaterial_from_gltf(obj, prim.material, &scratchMesh.material);
@@ -53,7 +53,7 @@ b8 vmesh_from_gltf(gltf_object *obj, u64 meshIndex, vmesh *outMesh){
 }
 
 void free_vmesh(vmesh *mesh){
-  vfree(mesh->vertices, mesh->vertexCount*sizeof(vertex), MEMORY_TAG_RENDERER);
-  vfree(mesh->indicies, mesh->indexCount*sizeof(u32), MEMORY_TAG_RENDERER);
+  vfree(mesh->vertices);
+  vfree(mesh->indicies);
   free_vmaterial(&mesh->material);
 }

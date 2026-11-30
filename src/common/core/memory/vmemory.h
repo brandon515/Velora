@@ -44,19 +44,44 @@ static const char* memory_tag_strings[] ={
   FOREACH_MEM_TAG(GENERATE_STRING)
 };
 
+//Error codes
+#define VMEM_ERR_UNK 0
+#define VMEM_ERR_OUT_OF_MEMORY 1
+#define VMEM_ERR_BEYOND_TYPE_LIMIT 2
+#define VMEM_ERR_PROVIDED_NULL_POINTER 3
+
+typedef struct _memory_failure{
+  u64 requested;
+  memory_tag tag;
+  u64 error_code;
+} memory_failure;
+typedef void (*memory_failure_logger)(const memory_failure *failure);
+VCORE_API void set_memory_failure_handler(memory_failure_logger logger);
+
+#ifdef VELORA_MEMORY_FAULT_INJECTION
+/*!
+ * @brief Makes the calling thread's next vallocate/vreallocate calls that reach the platform fail as out of memory.
+ * Only exists in velora_tests. Other threads are not affected.
+ * @param count How many calls fail. 0 cancels any failures still pending
+ */
+void vmemory_fail_next_allocations(u64 count);
+#endif
+
 VCORE_API void initialize_memory();
 VCORE_API void shutdown_memory();
 
-VCORE_API void* vallocate_raw(u64 size, memory_tag tag, u8 *out_error_code);
 VCORE_API void* vallocate(u64 size, memory_tag tag);
-VCORE_API void vfree(void* block, u64 size, memory_tag tag);
-VCORE_API void vfree_raw(void* block, u64 size, memory_tag tag);
-VCORE_API void* vreallocate(void *block, u64 old_size, u64 new_size, memory_tag tag);
+VCORE_API void  vfree(void* block);
+VCORE_API void* vreallocate(void *block, u64 new_size);
 VCORE_API void* vzero_memory(void* block, u64 size);
 VCORE_API void* vcopy_memory(void* dest, const void* src, u64 size);
 VCORE_API void* vset_memory(void* block, i32 value, u64 size);
 VCORE_API void* vmove_memory(void* dest, const void* src, u64 size);
 
+/*!
+ * @brief Describes the bytes outstanding under every memory tag
+ * @return A string the caller releases with vfree, or NULL if it could not be allocated
+ */
 VCORE_API char* get_memory_usage_str();
 
 /*!

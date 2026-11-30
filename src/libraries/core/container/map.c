@@ -48,5 +48,5 @@ void map_set_item(int_map* map, u64 key, void* item){
  void map_free(int_map* map){
   darray_free(map->data);
   darray_free(map->keys);
-  vfree(map, sizeof(int_map), MEMORY_TAG_INT_MAP);
+  vfree(map);
 }

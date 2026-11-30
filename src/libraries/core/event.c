@@ -131,7 +131,7 @@ b8 fire_event(event* new_event){
     }
   }
   if(new_event->event_data_size != 0){
-    vfree(new_event->event_data, new_event->event_data_size, MEMORY_TAG_EVENT_DATA);
+    vfree(new_event->event_data);
   }
   return TRUE;
 }

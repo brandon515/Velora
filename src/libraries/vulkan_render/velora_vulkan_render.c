@@ -893,9 +893,9 @@ void destroy_swapchain(vulkan_state* vk_state){
   for(int i = 0; i < vk_state->swapchainImageCount; i++){
     vkDestroyImageView(vk_state->logicalDevice, vk_state->swapchainImageViews[i], NULL);
   }
-  vfree(vk_state->frameBuffers, sizeof(VkFramebuffer)*vk_state->swapchainImageCount, MEMORY_TAG_RENDERER);
-  vfree(vk_state->swapchainImages, sizeof(VkImage)*vk_state->swapchainImageCount, MEMORY_TAG_RENDERER);
-  vfree(vk_state->swapchainImageViews, sizeof(VkImageView)*vk_state->swapchainImageCount, MEMORY_TAG_RENDERER);
+  vfree(vk_state->frameBuffers);
+  vfree(vk_state->swapchainImages);
+  vfree(vk_state->swapchainImageViews);
   vkDestroySwapchainKHR(vk_state->logicalDevice, vk_state->swapchain, NULL);
 }
 
@@ -1306,9 +1306,9 @@ void destroy_sync_objects(vulkan_state* state){
   for(int i = 0; i < state->swapchainImageCount; i++){
     vkDestroySemaphore(state->logicalDevice, state->renderFinished[i], NULL);
   }
-  vfree(state->imageAvailable, sizeof(VkSemaphore)*MAX_FRAMES_IN_FLIGHT, MEMORY_TAG_RENDERER);
-  vfree(state->renderFinished, sizeof(VkSemaphore)*state->swapchainImageCount, MEMORY_TAG_RENDERER);
-  vfree(state->inFlight, sizeof(VkFence)*MAX_FRAMES_IN_FLIGHT, MEMORY_TAG_RENDERER);
+  vfree(state->imageAvailable);
+  vfree(state->renderFinished);
+  vfree(state->inFlight);
 }
 
 void destroy_vulkan_buffer(vulkan_state* state, vulkan_buffer* buffer){
@@ -2077,7 +2077,7 @@ void shutdown_render_backend(void* state){
   if(vk_state->curTextureIndex != VELORA_MAX_TEXTURES){
     destroy_vulkan_image(vk_state, &vk_state->textures[vk_state->curTextureIndex]);
   }
-  vfree(vk_state->descriptorSets, sizeof(VkDescriptorSet)*MAX_FRAMES_IN_FLIGHT, MEMORY_TAG_RENDERER);
+  vfree(vk_state->descriptorSets);
   vkDestroyDescriptorPool(vk_state->logicalDevice, vk_state->descriptorPool, NULL);
   vkDestroyDescriptorSetLayout(vk_state->logicalDevice, vk_state->descriptorSetLayout, NULL);
   destroy_vulkan_buffer(vk_state, &vk_state->vertexIndexBuffer);
@@ -2086,21 +2086,13 @@ void shutdown_render_backend(void* state){
   destroy_sync_objects(vk_state);
   vkDestroyCommandPool(vk_state->logicalDevice, vk_state->graphicsCommandPool, NULL);
   vkDestroyCommandPool(vk_state->logicalDevice, vk_state->transferCommandPool, NULL);
-  vfree(vk_state->commandBuffer, sizeof(VkCommandBuffer)*MAX_FRAMES_IN_FLIGHT, MEMORY_TAG_RENDERER);
+  vfree(vk_state->commandBuffer);
   vkDestroyPipeline(vk_state->logicalDevice, vk_state->graphicsPipeline, NULL);
   vkDestroyPipelineLayout(vk_state->logicalDevice, vk_state->pipelineLayout, NULL);
   vkDestroyRenderPass(vk_state->logicalDevice, vk_state->renderPass, NULL);
   destroy_swapchain(vk_state);
-  vfree(
-    vk_state->swapchainSupportDetails.surfaceFormats, 
-    sizeof(VkSurfaceFormatKHR)*vk_state->swapchainSupportDetails.surfaceFormatCount, 
-    MEMORY_TAG_RENDERER
-  );
-  vfree(
-    vk_state->swapchainSupportDetails.presentModes, 
-    sizeof(VkPresentModeKHR)*vk_state->swapchainSupportDetails.presentModeCount, 
-    MEMORY_TAG_RENDERER
-  );
+  vfree(vk_state->swapchainSupportDetails.surfaceFormats);
+  vfree(vk_state->swapchainSupportDetails.presentModes);
   vkDestroySurfaceKHR(vk_state->instance, vk_state->surface, NULL);
   vmaDestroyAllocator(vk_state->allocator);
   vkDestroyDevice(vk_state->logicalDevice, NULL);
@@ -2108,7 +2100,7 @@ void shutdown_render_backend(void* state){
   DestroyDebugUtilsMessengerEXT(vk_state->instance, vk_state->debugMessenger, NULL);
   #endif
   vkDestroyInstance(vk_state->instance, NULL);
-  vfree(state, sizeof(vulkan_state), MEMORY_TAG_RENDERER);
+  vfree(state);
 }
 
 /*void update_uniform_buffer(vulkan_state* state){

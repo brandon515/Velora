@@ -38,13 +38,13 @@ b8 extract_gltf_buffer(json_value* buffer, void* out_ptr, const char* uriPath){
     if(isDataUri == TRUE){
       //TODO: Support data URIs
       VWARN("Unsupported data URI in buffer");
-      vfree(bufferUri, vstrlen(bufferUri)+1, MEMORY_TAG_STRING);
+      vfree(bufferUri);
       return FALSE;
     }
   }
   if(load_json_unsigned_integer(buffer, "byteLength", &out_buffer->size) == FALSE){
     VERROR("Buffer in GLTF File has no byteLength");
-    vfree(bufferUri, vstrlen(bufferUri)+1, MEMORY_TAG_STRING);
+    vfree(bufferUri);
     return FALSE;
   }
   // Doesn't matter if this is false, the name is optional;
@@ -53,14 +53,14 @@ b8 extract_gltf_buffer(json_value* buffer, void* out_ptr, const char* uriPath){
   // On failure the name and buffer are left in place, import_gltf frees them through free_gltf
   out_buffer->buffer = vallocate(out_buffer->size, MEMORY_TAG_GLTF);
   char * fullUri = vconcat(uriPath, bufferUri);
-  vfree(bufferUri, vstrlen(bufferUri)+1, MEMORY_TAG_STRING);
+  vfree(bufferUri);
   velora_file bufferContents = {0};
   if(get_file_contents(fullUri, &bufferContents) == FALSE){
     VERROR("Unable to get contents of buffer file with URI %s", fullUri);
-    vfree(fullUri, vstrlen(fullUri)+1, MEMORY_TAG_STRING);
+    vfree(fullUri);
     return FALSE;
   }
-  vfree(fullUri, vstrlen(fullUri)+1, MEMORY_TAG_STRING);
+  vfree(fullUri);
 
   b8 retVal = TRUE;
   if(bufferContents.size >= out_buffer->size){
@@ -125,7 +125,7 @@ b8 extract_gltf_value_array(json_value* accessor, const char* variable, gltf_val
       for(int i = 0; i < (*count); i++){
         (*outArr)[i].dFloat = valueArray[i];
       }
-      vfree(valueArray, sizeof(f64)*(*count), MEMORY_TAG_JSON);
+      vfree(valueArray);
     }else{
       return FALSE;
     }
@@ -136,7 +136,7 @@ b8 extract_gltf_value_array(json_value* accessor, const char* variable, gltf_val
       for(int i = 0; i < (*count); i++){
         (*outArr)[i].signedInteger = valueArray[i];
       }
-      vfree(valueArray, sizeof(i64)*(*count), MEMORY_TAG_JSON);
+      vfree(valueArray);
     }else{
       return FALSE;
     }
@@ -147,7 +147,7 @@ b8 extract_gltf_value_array(json_value* accessor, const char* variable, gltf_val
       for(int i = 0; i < (*count); i++){
         (*outArr)[i].unsignedInteger = valueArray[i];
       }
-      vfree(valueArray, sizeof(u64)*(*count), MEMORY_TAG_JSON);
+      vfree(valueArray);
     }else{
       return FALSE;
     }
@@ -186,12 +186,12 @@ b8 extract_gltf_image(json_value* image, void *out_ptr, const char* uriPath){
   char *uri = NULL;
   if(load_json_string(image, "uri", &uri) == TRUE){
     char *fullUri = vconcat(uriPath, uri);
-    vfree(uri, vstrlen(uri)+1, MEMORY_TAG_STRING);
+    vfree(uri);
     b8 pixelsImported = import_pixels(fullUri, &out_image->uriData);
     if(pixelsImported == FALSE){
       VERROR("Unable to import pixel data from %s", fullUri);
     }
-    vfree(fullUri, vstrlen(fullUri)+1, MEMORY_TAG_STRING);
+    vfree(fullUri);
     if(pixelsImported == FALSE){
       return FALSE;
     }
@@ -251,7 +251,7 @@ b8 extract_metallic_roughness(json_value* roughness, gltf_metal_roughness *out_r
     for(int i = 0; i < factorCount; i++){
       out_roughness->baseColor.xyzw[i] = baseColorFactor[i];
     }
-    vfree(baseColorFactor, sizeof(f64)*factorCount, MEMORY_TAG_JSON);
+    vfree(baseColorFactor);
   }
   json_value baseColorTexture = {0};
   if(load_json_object(roughness, "baseColorTexture", &baseColorTexture) == TRUE){
@@ -311,7 +311,7 @@ b8 extract_gltf_material(json_value* material, void *out_ptr){
     for(int i = 0; i < emissiveCount; i++){
       out_material->emissiveFactor.xyz[i] = emissiveArray[i];
     }
-    vfree(emissiveArray, sizeof(f64)*emissiveCount, MEMORY_TAG_JSON);
+    vfree(emissiveArray);
   }
   if(load_json_string(material, "alphaMode", &out_material->alphaMode) == FALSE){
     const char *defaultAlphaMode = "OPAQUE";
@@ -409,7 +409,7 @@ b8 extract_gltf_mesh_primitive(json_value* primitive, gltf_mesh_primitive *out_p
     for(int i = 0; i < out_primitive->morphCount; i++){
       extract_gltf_mesh_primitive_attribute(&morphTargets[i], &out_primitive->morphTargets[i]);
     }
-    //vfree(morphTargets, sizeof(json_value)*out_primitive->morphCount, MEMORY_TAG_JSON);
+    //vfree(morphTargets);
   }
   return TRUE;
 }
@@ -422,7 +422,7 @@ b8 extract_gltf_mesh(json_value *mesh, void *out_ptr){
   for(int i = 0; i < out_mesh->primitiveCount; i++){
     VEL_CHECK_MSG(extract_gltf_mesh_primitive(&meshes[i], &out_mesh->primitives[i]), "Malformed primitive in mesh");
   }
-  //vfree(meshes, sizeof(json_value)*out_mesh->primitiveCount, MEMORY_TAG_JSON);
+  //vfree(meshes);
   
   load_json_float_array(mesh, "weights", &out_mesh->weights, &out_mesh->weightCount);
   load_json_string(mesh, "name", &out_mesh->name);
@@ -458,7 +458,7 @@ b8 extract_gltf_animation(json_value *animation, void *out_ptr){
   for(int i = 0; i < out_animation->channelCount; i++){
     VEL_CHECK(extract_gltf_animation_channel(&channels[i], &out_animation->channels[i]));
   }
-  //vfree(channels, sizeof(json_value)*out_animation->channelCount, MEMORY_TAG_JSON);
+  //vfree(channels);
 
   json_value *samplers = NULL;
   VEL_CHECK_MSG(load_json_object_array(animation, "samplers", &samplers, &out_animation->samplerCount), "No samplers variable in GLTF animation");
@@ -466,7 +466,7 @@ b8 extract_gltf_animation(json_value *animation, void *out_ptr){
   for(int i = 0; i < out_animation->samplerCount; i++){
     VEL_CHECK(extract_gltf_animation_sampler(&samplers[i], &out_animation->samplers[i]));
   }
-  //vfree(samplers, sizeof(json_value)*out_animation->samplerCount, MEMORY_TAG_JSON);
+  //vfree(samplers);
   out_animation->name = NULL;
   load_json_string(animation, "name", &out_animation->name);
   return TRUE;
@@ -563,13 +563,13 @@ b8 extract_gltf_node(json_value *node, void *out_ptr){
   if(load_json_float_array(node, "matrix", &floatArray, &floatCount) == TRUE){
     if(floatCount != 16){
       VERROR("Matrix in GLTF Node doesn't have 16 floats");
-      vfree(floatArray, sizeof(f64)*floatCount, MEMORY_TAG_JSON);
+      vfree(floatArray);
       return FALSE;
     }
     for(int i = 0; i < floatCount; i++){
       out_node->matrix.mat[i] = floatArray[i];
     }
-    vfree(floatArray, sizeof(f64)*floatCount, MEMORY_TAG_JSON);
+    vfree(floatArray);
     floatArray = NULL;
     floatCount = 0;
   }
@@ -582,13 +582,13 @@ b8 extract_gltf_node(json_value *node, void *out_ptr){
   if(load_json_float_array(node, "rotation", &floatArray, &floatCount) == TRUE){
     if(floatCount != 4){
       VERROR("Rotations quat in GLTF Node doesn't have 4 floats");
-      vfree(floatArray, sizeof(f64)*floatCount, MEMORY_TAG_JSON);
+      vfree(floatArray);
       return FALSE;
     }
     for(int i = 0; i < floatCount; i++){
       out_node->rotation.xyzw[i] = floatArray[i];
     }
-    vfree(floatArray, sizeof(f64)*floatCount, MEMORY_TAG_JSON);
+    vfree(floatArray);
     floatArray = NULL;
     floatCount = 0;
   }
@@ -598,13 +598,13 @@ b8 extract_gltf_node(json_value *node, void *out_ptr){
   if(load_json_float_array(node, "scale", &floatArray, &floatCount) == TRUE){
     if(floatCount != 3){
       VERROR("Scale in GLTF Node doesn't have 3 floats");
-      vfree(floatArray, sizeof(f64)*floatCount, MEMORY_TAG_JSON);
+      vfree(floatArray);
       return FALSE;
     }
     for(int i = 0; i < floatCount; i++){
       out_node->scale.xyz[i] = floatArray[i];
     }
-    vfree(floatArray, sizeof(f64)*floatCount, MEMORY_TAG_JSON);
+    vfree(floatArray);
     floatArray = NULL;
     floatCount = 0;
   }
@@ -614,13 +614,13 @@ b8 extract_gltf_node(json_value *node, void *out_ptr){
   if(load_json_float_array(node, "translation", &floatArray, &floatCount) == TRUE){
     if(floatCount != 3){
       VERROR("Translation in GLTF Node doesn't have 3 floats");
-      vfree(floatArray, sizeof(f64)*floatCount, MEMORY_TAG_JSON);
+      vfree(floatArray);
       return FALSE;
     }
     for(int i = 0; i < floatCount; i++){
       out_node->translation.xyz[i] = floatArray[i];
     }
-    vfree(floatArray, sizeof(f64)*floatCount, MEMORY_TAG_JSON);
+    vfree(floatArray);
     floatArray = NULL;
     floatCount = 0;
   }
@@ -659,7 +659,7 @@ int import_thread(void* data){
   }else{
     result = bufData->processFunc(bufData->in, bufData->out);
   }
-  vfree(data, sizeof(thread_data), MEMORY_TAG_GLTF);
+  vfree(data);
   return result;
 }
 #endif
@@ -712,11 +712,11 @@ b8 start_import_str_thread(u64 objStride, u64 *objCount, void** out, const char 
       u8 thrdRes = thrd_create(&threadID, import_thread, threadData);
       if(thrdRes == thrd_nomem){
         VERROR("GLTF file not able to be imported, not enough memory for another thread");
-        vfree(threadData, sizeof(thread_data), MEMORY_TAG_GLTF);
+        vfree(threadData);
         return FALSE;
       }else if(thrdRes == thrd_error){
         VERROR("GLTF file not able to be imported, unspecified error");
-        vfree(threadData, sizeof(thread_data), MEMORY_TAG_GLTF);
+        vfree(threadData);
         return FALSE;
       }
       darray_push(threadIds, &threadID);
@@ -736,11 +736,11 @@ b8 start_import_thread(u64 objStride, u64 *objCount, void** out, const char *jso
       u8 thrdRes = thrd_create(&threadID, import_thread, threadData);
       if(thrdRes == thrd_nomem){
         VERROR("GLTF file not able to be imported, not enough memory for another thread");
-        vfree(threadData, sizeof(thread_data), MEMORY_TAG_GLTF);
+        vfree(threadData);
         return FALSE;
       }else if(thrdRes == thrd_error){
         VERROR("GLTF file not able to be imported, unspecified error");
-        vfree(threadData, sizeof(thread_data), MEMORY_TAG_GLTF);
+        vfree(threadData);
         return FALSE;
       }
       darray_push(threadIds, &threadID);
@@ -779,9 +779,9 @@ b8 import_gltf(const char *uri, gltf_object *out_gltf){
   if(load_json_string_array(&gltfJson, "extensionsRequired", &extensionsRequired, &extentionCount) == TRUE){
     b8 extensionsValid = check_extension_validity(extensionsRequired, extentionCount);
     for(int i = 0; i < extentionCount; i++){
-      vfree(extensionsRequired[i], vstrlen(extensionsRequired[i])+1, MEMORY_TAG_STRING);
+      vfree(extensionsRequired[i]);
     }
-    vfree(extensionsRequired, sizeof(char*)*extentionCount, MEMORY_TAG_JSON);
+    vfree(extensionsRequired);
     if(extensionsValid == FALSE){
       VERROR("GLTF File %s requires unsupported extension(s), unable to be imported", uri);
       free_json_value(&gltfJson);
@@ -798,9 +798,9 @@ b8 import_gltf(const char *uri, gltf_object *out_gltf){
       VWARN("GLTF File %s uses unsupported extension(s), they are not required so import will continue", uri);
     }
     for(int i = 0; i < extentionCount; i++){
-      vfree(extensionsUsed[i], vstrlen(extensionsUsed[i])+1, MEMORY_TAG_STRING);
+      vfree(extensionsUsed[i]);
     }
-    vfree(extensionsUsed, sizeof(char*)*extentionCount, MEMORY_TAG_JSON);
+    vfree(extensionsUsed);
   }
 
   darray* threadIds = darray_new(sizeof(thrd_t));
@@ -947,7 +947,7 @@ b8 import_gltf(const char *uri, gltf_object *out_gltf){
   }
   darray_free(threadIds);
   free_json_value(&gltfJson);
-  vfree(uriPath, vstrlen(uriPath)+1, MEMORY_TAG_STRING);
+  vfree(uriPath);
   if(retVal == FALSE){
     free_gltf(out_gltf);
     vzero_memory(out_gltf, sizeof(gltf_object));
@@ -957,40 +957,40 @@ b8 import_gltf(const char *uri, gltf_object *out_gltf){
 
 void free_gltf_buffer(gltf_buffer* buf){
   if(buf->buffer != NULL){
-    vfree(buf->buffer, buf->size, MEMORY_TAG_GLTF);
+    vfree(buf->buffer);
   }
   if(buf->name != NULL){
-    vfree(buf->name, vstrlen(buf->name)+1, MEMORY_TAG_STRING);
+    vfree(buf->name);
   }
 }
 
 void free_gltf_buffer_view(gltf_buffer_view* buf){
   if(buf->name != NULL){
-    vfree(buf->name, vstrlen(buf->name)+1, MEMORY_TAG_STRING);
+    vfree(buf->name);
   }
 }
 
 void free_gltf_accessor(gltf_accessor* acc){
   if(acc->type != NULL){
-    vfree(acc->type, vstrlen(acc->type)+1, MEMORY_TAG_STRING);
+    vfree(acc->type);
   }
   if(acc->max_count != 0){
-    vfree(acc->max, acc->max_count*sizeof(gltf_value), MEMORY_TAG_GLTF);
+    vfree(acc->max);
   }
   if(acc->min_count != 0){
-    vfree(acc->min, acc->min_count*sizeof(gltf_value), MEMORY_TAG_GLTF);
+    vfree(acc->min);
   }
   if(acc->name != NULL){
-    vfree(acc->name, vstrlen(acc->name)+1, MEMORY_TAG_STRING);
+    vfree(acc->name);
   }
 }
 
 void free_gltf_image(gltf_image* image){
   if(image->name != NULL){
-    vfree(image->name, vstrlen(image->name)+1, MEMORY_TAG_STRING);
+    vfree(image->name);
   }
   if(image->mimeType != NULL){
-    vfree(image->mimeType, vstrlen(image->mimeType)+1, MEMORY_TAG_STRING);
+    vfree(image->mimeType);
   }
   if(image->uriData.size != 0){
     free_pixels(&image->uriData);
@@ -999,31 +999,31 @@ void free_gltf_image(gltf_image* image){
 
 void free_gltf_texture(gltf_texture* texture){
   if(texture->name != NULL){
-    vfree(texture->name, vstrlen(texture->name)+1, MEMORY_TAG_STRING);
+    vfree(texture->name);
   }
 }
 
 void free_gltf_material(gltf_material* material){
   if(material->name != NULL){
-    vfree(material->name, vstrlen(material->name)+1, MEMORY_TAG_STRING);
+    vfree(material->name);
   }
   if(material->alphaMode != NULL){
-    vfree(material->alphaMode, vstrlen(material->alphaMode)+1, MEMORY_TAG_STRING);
+    vfree(material->alphaMode);
   }
 }
 
 void free_gltf_mesh_primitive_attribute(gltf_mesh_primitive_attribute *att){
   if(att->texCoords != NULL){
-    vfree(att->texCoords, sizeof(u64)*att->texCount, MEMORY_TAG_GLTF);
+    vfree(att->texCoords);
   }
   if(att->colors != NULL){
-    vfree(att->colors, sizeof(u64)*att->colorCount, MEMORY_TAG_GLTF);
+    vfree(att->colors);
   }
   if(att->joints != NULL){
-    vfree(att->joints, sizeof(u64)*att->jointCount, MEMORY_TAG_GLTF);
+    vfree(att->joints);
   }
   if(att->weights != NULL){
-    vfree(att->weights, sizeof(u64)*att->weightCount, MEMORY_TAG_GLTF);
+    vfree(att->weights);
   }
 }
 
@@ -1033,7 +1033,7 @@ void free_gltf_mesh_primitive(gltf_mesh_primitive *prim){
     for(int i = 0; i < prim->morphCount; i++){
       free_gltf_mesh_primitive_attribute(&prim->morphTargets[i]);
     }
-    vfree(prim->morphTargets, sizeof(gltf_mesh_primitive_attribute)*prim->morphCount, MEMORY_TAG_GLTF);
+    vfree(prim->morphTargets);
   }
 }
 
@@ -1042,25 +1042,25 @@ void free_gltf_mesh(gltf_mesh *mesh){
     for(int i = 0; i < mesh->primitiveCount; i++){
       free_gltf_mesh_primitive(&mesh->primitives[i]);
     }
-    vfree(mesh->primitives, sizeof(gltf_mesh_primitive)*mesh->primitiveCount, MEMORY_TAG_GLTF);
+    vfree(mesh->primitives);
   }
   if(mesh->weights != NULL){
-    vfree(mesh->weights, sizeof(f64)*mesh->weightCount, MEMORY_TAG_JSON);
+    vfree(mesh->weights);
   }
   if(mesh->name != NULL){
-    vfree(mesh->name, vstrlen(mesh->name)+1, MEMORY_TAG_STRING);
+    vfree(mesh->name);
   }
 }
 
 void free_gltf_animation_sampler(gltf_animation_sampler *out_sampler){
   if(out_sampler->interpolation != NULL){
-    vfree(out_sampler->interpolation, vstrlen(out_sampler->interpolation)+1, MEMORY_TAG_STRING);
+    vfree(out_sampler->interpolation);
   }
 }
 
 void free_gltf_animation_channel_target(gltf_animation_channel_target *out_target){
   if(out_target->path != NULL){
-    vfree(out_target->path, vstrlen(out_target->path)+1, MEMORY_TAG_STRING);
+    vfree(out_target->path);
   }
 }
 
@@ -1073,76 +1073,76 @@ void free_gltf_animation(gltf_animation *out_animation){
     for(int i = 0; i < out_animation->channelCount; i++){
       free_gltf_animation_channel(&out_animation->channels[i]);
     }
-    vfree(out_animation->channels, sizeof(gltf_animation_channel)*out_animation->channelCount, MEMORY_TAG_GLTF);
+    vfree(out_animation->channels);
   }
   if(out_animation->samplers != NULL){
     for(int i = 0; i < out_animation->samplerCount; i++){
       free_gltf_animation_sampler(&out_animation->samplers[i]);
     }
-    vfree(out_animation->samplers, sizeof(gltf_animation_sampler)*out_animation->samplerCount, MEMORY_TAG_GLTF);
+    vfree(out_animation->samplers);
   }
   if(out_animation->name != NULL){
-    vfree(out_animation->name, vstrlen(out_animation->name)+1, MEMORY_TAG_STRING);
+    vfree(out_animation->name);
   }
 }
 
 void free_gltf_camera(gltf_camera *out_camera){
   if(out_camera->type != NULL){
-    vfree(out_camera->type, vstrlen(out_camera->type)+1, MEMORY_TAG_STRING);
+    vfree(out_camera->type);
   }
   if(out_camera->name != NULL){
-    vfree(out_camera->name, vstrlen(out_camera->name)+1, MEMORY_TAG_STRING);
+    vfree(out_camera->name);
   }
 }
 
 void free_gltf_skin(gltf_skin *out_skin){
   if(out_skin->joints != NULL){
-    vfree(out_skin->joints, out_skin->jointCount*sizeof(u64), MEMORY_TAG_JSON);
+    vfree(out_skin->joints);
   }
   if(out_skin->name != NULL){
-    vfree(out_skin->name, vstrlen(out_skin->name)+1, MEMORY_TAG_STRING);
+    vfree(out_skin->name);
   }
 }
 
 void free_gltf_asset(gltf_asset *out_asset){
   if(out_asset->copyright != NULL){
-    vfree(out_asset->copyright, vstrlen(out_asset->copyright)+1, MEMORY_TAG_STRING);
+    vfree(out_asset->copyright);
   }
   if(out_asset->generator != NULL){
-    vfree(out_asset->generator, vstrlen(out_asset->generator)+1, MEMORY_TAG_STRING);
+    vfree(out_asset->generator);
   }
   if(out_asset->minVersion != NULL){
-    vfree(out_asset->minVersion, vstrlen(out_asset->minVersion)+1, MEMORY_TAG_STRING);
+    vfree(out_asset->minVersion);
   }
   if(out_asset->version != NULL){
-    vfree(out_asset->version, vstrlen(out_asset->version)+1, MEMORY_TAG_STRING);
+    vfree(out_asset->version);
   }
 }
 
 void free_gltf_sampler(gltf_sampler *out_sampler){
   if(out_sampler->name != NULL){
-    vfree(out_sampler->name, vstrlen(out_sampler->name)+1, MEMORY_TAG_STRING);
+    vfree(out_sampler->name);
   }
 }
 
 void free_gltf_node(gltf_node *out_node){
   if(out_node->children != NULL){
-    vfree(out_node->children, sizeof(u64)*out_node->childCount, MEMORY_TAG_JSON);
+    vfree(out_node->children);
   }
   if(out_node->weights != NULL){
-    vfree(out_node->weights, sizeof(f64)*out_node->weightCount, MEMORY_TAG_JSON);
+    vfree(out_node->weights);
   }
   if(out_node->name != NULL){
-    vfree(out_node->name, vstrlen(out_node->name)+1, MEMORY_TAG_STRING);
+    vfree(out_node->name);
   }
 }
 
 void free_gltf_scene(gltf_scene *out_scene){
   if(out_scene->nodes != NULL){
-    vfree(out_scene->nodes, sizeof(u64)*out_scene->nodeCount, MEMORY_TAG_JSON);
+    vfree(out_scene->nodes);
   }
   if(out_scene->name != NULL){
-    vfree(out_scene->name, vstrlen(out_scene->name)+1, MEMORY_TAG_STRING);
+    vfree(out_scene->name);
   }
 }
 
@@ -1152,91 +1152,91 @@ void free_gltf(gltf_object* out_gltf){
     for(int i = 0; i < out_gltf->bufferCount; i++){
       free_gltf_buffer(&out_gltf->buffers[i]);
     }
-    vfree(out_gltf->buffers, out_gltf->bufferCount*sizeof(gltf_buffer), MEMORY_TAG_GLTF);
+    vfree(out_gltf->buffers);
   }
   
   if(out_gltf->bufferViews != NULL){
     for(int i = 0; i < out_gltf->bufferViewCount; i++){
       free_gltf_buffer_view(&out_gltf->bufferViews[i]);
     }
-    vfree(out_gltf->bufferViews, out_gltf->bufferViewCount*sizeof(gltf_buffer_view), MEMORY_TAG_GLTF);
+    vfree(out_gltf->bufferViews);
   }
 
   if(out_gltf->accessors != NULL){
     for(int i = 0; i < out_gltf->accessorCount; i++){
       free_gltf_accessor(&out_gltf->accessors[i]);
     }
-    vfree(out_gltf->accessors, out_gltf->accessorCount*sizeof(gltf_accessor), MEMORY_TAG_GLTF);
+    vfree(out_gltf->accessors);
   }
 
   if(out_gltf->images != NULL){
     for(int i = 0; i < out_gltf->imageCount; i++){
       free_gltf_image(&out_gltf->images[i]);
     }
-    vfree(out_gltf->images, out_gltf->imageCount*sizeof(gltf_image), MEMORY_TAG_GLTF);
+    vfree(out_gltf->images);
   }
 
   if(out_gltf->textures != NULL){
     for(int i = 0; i < out_gltf->textureCount; i++){
       free_gltf_texture(&out_gltf->textures[i]);
     }
-    vfree(out_gltf->textures, out_gltf->textureCount*sizeof(gltf_texture), MEMORY_TAG_GLTF);
+    vfree(out_gltf->textures);
   }
 
   if(out_gltf->materials != NULL){
     for(int i = 0; i < out_gltf->materialCount; i++){
       free_gltf_material(&out_gltf->materials[i]);
     }
-    vfree(out_gltf->materials, out_gltf->materialCount*sizeof(gltf_material), MEMORY_TAG_GLTF);
+    vfree(out_gltf->materials);
   }
 
   if(out_gltf->meshes != NULL){
     for(int i = 0; i < out_gltf->meshCount; i++){
       free_gltf_mesh(&out_gltf->meshes[i]);
     }
-    vfree(out_gltf->meshes, sizeof(gltf_mesh)*out_gltf->meshCount, MEMORY_TAG_GLTF);
+    vfree(out_gltf->meshes);
   }
 
   if(out_gltf->animations != NULL){
     for(int i = 0; i < out_gltf->animationCount; i++){
       free_gltf_animation(&out_gltf->animations[i]);
     }
-    vfree(out_gltf->animations, sizeof(gltf_animation)*out_gltf->animationCount, MEMORY_TAG_GLTF);
+    vfree(out_gltf->animations);
   }
   
   if(out_gltf->cameras != NULL){
     for(int i = 0; i < out_gltf->cameraCount; i++){
       free_gltf_camera(&out_gltf->cameras[i]);
     }
-    vfree(out_gltf->cameras, sizeof(gltf_camera)*out_gltf->cameraCount, MEMORY_TAG_GLTF);
+    vfree(out_gltf->cameras);
   }
 
   if(out_gltf->skins != NULL){
     for(int i = 0; i < out_gltf->skinCount; i++){
       free_gltf_skin(&out_gltf->skins[i]);
     }
-    vfree(out_gltf->skins, sizeof(gltf_skin)*out_gltf->skinCount, MEMORY_TAG_GLTF);
+    vfree(out_gltf->skins);
   }
 
   if(out_gltf->samplers != NULL){
     for(int i = 0; i < out_gltf->samplerCount; i++){
       free_gltf_sampler(&out_gltf->samplers[i]);
     }
-    vfree(out_gltf->samplers, sizeof(gltf_sampler)*out_gltf->samplerCount, MEMORY_TAG_GLTF);
+    vfree(out_gltf->samplers);
   }
 
   if(out_gltf->nodes != NULL){
     for(int i = 0; i < out_gltf->nodeCount; i++){
       free_gltf_node(&out_gltf->nodes[i]);
     }
-    vfree(out_gltf->nodes, sizeof(gltf_node)*out_gltf->nodeCount, MEMORY_TAG_GLTF);
+    vfree(out_gltf->nodes);
   }
 
   if(out_gltf->scenes != NULL){
     for(int i = 0; i < out_gltf->sceneCount; i++){
       free_gltf_scene(&out_gltf->scenes[i]);
     }
-    vfree(out_gltf->scenes, sizeof(gltf_scene)*out_gltf->sceneCount, MEMORY_TAG_GLTF);
+    vfree(out_gltf->scenes);
   }
 }
 /*vmesh scratchMesh = {0};
@@ -1675,5 +1675,5 @@ b8 gltf_accessor_get_mat3_array(gltf_object* gltf, u64 accIndex, mat3 *outArray)
 }
 
 void gltf_free_stream(gltf_data_stream stream){
-  vfree(stream.data, stream.dataSize*stream.count, MEMORY_TAG_GLTF);
+  vfree(stream.data);
 }

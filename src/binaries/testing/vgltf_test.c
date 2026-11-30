@@ -543,7 +543,7 @@ static void test_more_than_512_objects(void) {
   }
   snprintf(json + len, cap - len, "]}");
   b8 written = write_model(json, k_positions, sizeof(k_positions));
-  vfree(json, cap, MEMORY_TAG_APPLICATION);
+  vfree(json);
   REQUIRE(written, "write model files");
   gltf_object gltf = {0};
   b8 ok = import_gltf(GLTF_PATH, &gltf);

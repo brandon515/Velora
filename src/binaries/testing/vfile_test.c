@@ -9,7 +9,7 @@
 
 static void free_string(char* s) {
   if(s != NULL) {
-    vfree(s, vstrlen(s) + 1, MEMORY_TAG_STRING);
+    vfree(s);
   }
 }
 

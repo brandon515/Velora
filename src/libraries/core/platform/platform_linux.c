@@ -40,7 +40,7 @@ i32 height){
   lState->dis = XOpenDisplay(NULL);
   if(lState->dis == NULL){
     platform_console_write("Unable to connect to XLib display server", LOG_LEVEL_FATAL);
-    vfree(state->internal_state, sizeof(linux_state), MEMORY_TAG_GAME);
+    vfree(state->internal_state);
     state->internal_state = NULL;
     return FALSE;
   }
@@ -127,7 +127,7 @@ void platform_shutdown(platform_state* state){
   #ifndef VULKAN_RENDER // vulkan actually handles the closing of the display internally
   XCloseDisplay(lState->dis);
   #endif
-  vfree(lState, sizeof(linux_state), MEMORY_TAG_GAME);
+  vfree(lState);
   state->internal_state = NULL;
 }
 
@@ -308,7 +308,7 @@ b8 platform_free_library(platform_library* library){
     VERROR("Error is %s", dlerror());
     retVal = FALSE;
   }
-  vfree(library->libName, strlen(library->libName)+1, MEMORY_TAG_APPLICATION);
+  vfree(library->libName);
   library->libName = NULL;
   library->internal_lib = NULL;
   return retVal;

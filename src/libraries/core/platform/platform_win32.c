@@ -99,7 +99,7 @@ void platform_shutdown(platform_state* state){
     DestroyWindow(wState->window);
     wState->window = 0;
   }
-  vfree(state->internal_state, sizeof(windows_state), MEMORY_TAG_GAME);
+  vfree(state->internal_state);
   state->internal_state = NULL;
 }
 
@@ -369,7 +369,7 @@ b8 platform_free_library(platform_library* library){
     VERROR("Error is %lu", GetLastError());
     retVal = FALSE;
   }
-  vfree(library->libName, strlen(library->libName)+1, MEMORY_TAG_APPLICATION);
+  vfree(library->libName);
   library->libName = NULL;
   library->internal_lib = NULL;
   return retVal;

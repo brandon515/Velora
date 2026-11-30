@@ -82,7 +82,7 @@ b8 attach_component(vcomponent_type compType, u64 entityID, u64 dataSize, void *
   vcomponent *comp;
   while(iterator_next(&it, (void**)&comp)){
     if(comp->entityID == newComp.entityID){
-      vfree(newComp.data, newComp.dataSize, MEMORY_TAG_ECS);
+      vfree(newComp.data);
       return FALSE;
     }
     if(comp->entityID > newComp.entityID){
@@ -99,7 +99,7 @@ b8 attach_component(vcomponent_type compType, u64 entityID, u64 dataSize, void *
 }
 
 void free_component(vcomponent comp){
-  vfree(comp.data, comp.dataSize, MEMORY_TAG_ECS);
+  vfree(comp.data);
 }
 
 void free_component_list(vcomponent_list compList){

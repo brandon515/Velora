@@ -78,7 +78,7 @@ b8 process_json_string(u8 *data, char** out_str, u64 *jsonStrLength){
           break;
         default:
           VERROR("Invalid escape character %c used", data[inputStrIndex]);
-          vfree((*out_str), byteLength, MEMORY_TAG_STRING);
+          vfree((*out_str));
           (*out_str) = NULL;
           return FALSE;
       }
@@ -451,22 +451,22 @@ b8 import_json_file(const char *uri, json_value *out_value){
 
 void free_json_value(json_value *value){
   if(value->type == VELORA_JSON_STRING){
-    vfree(value->data.string, value->dataSize, MEMORY_TAG_STRING);
+    vfree(value->data.string);
   }else if(value->type == VELORA_JSON_ARRAY){
     u64 len = value->dataSize/sizeof(json_value);
     for(int i = 0; i < len; i++){
       free_json_value(&value->data.array[i]);
     }
-    vfree(value->data.array, value->dataSize, MEMORY_TAG_JSON);
+    vfree(value->data.array);
   }else if(value->type == VELORA_JSON_OBJECT){
     u64 len = value->dataSize/sizeof(json_value);
     for(int i = 0; i < len; i++){
       free_json_value(&value->data.objectArray[i]);
     }
-    vfree(value->data.objectArray, value->dataSize, MEMORY_TAG_JSON);
+    vfree(value->data.objectArray);
   }
   if(value->name != NULL){
-    vfree(value->name, vstrlen(value->name)+1, MEMORY_TAG_STRING);
+    vfree(value->name);
     value->name = NULL;
   }
 }
@@ -619,7 +619,7 @@ b8 load_json_signed_integer_array(json_value* obj, const char *name, i64 **value
       (*count) = arrayLen;
       for(int i = 0; i < arrayLen; i++){
         if(objElem->data.array[i].type != VELORA_JSON_INTEGER){
-          vfree((*value), arrayLen*sizeof(i64), MEMORY_TAG_JSON);
+          vfree((*value));
           (*count) = 0;
           return FALSE;
         }
@@ -644,7 +644,7 @@ b8 load_json_unsigned_integer_array(json_value* obj, const char *name, u64 **val
       (*count) = arrayLen;
       for(int i = 0; i < arrayLen; i++){
         if(objElem->data.array[i].type != VELORA_JSON_INTEGER){
-          vfree((*value), arrayLen*sizeof(u64), MEMORY_TAG_JSON);
+          vfree((*value));
           (*count) = 0;
           return FALSE;
         }
@@ -673,7 +673,7 @@ b8 load_json_float_array(json_value* obj, const char *name, f64 **value, u64 *co
         }else if(objElem->data.array[i].type == VELORA_JSON_INTEGER){
           (*value)[i] = (f64)objElem->data.array[i].data.integer;
         }else{
-          vfree((*value), arrayLen*sizeof(f64), MEMORY_TAG_JSON);
+          vfree((*value));
           (*value) = NULL;
           (*count) = 0;
           return FALSE;
@@ -699,9 +699,9 @@ b8 load_json_string_array(json_value* obj, const char *name, char ***value, u64 
       for(int i = 0; i < arrayLen; i++){
         if(objElem->data.array[i].type != VELORA_JSON_STRING){
           for(int j = 0; j < i; j++){
-            vfree((*value)[j], objElem->data.array[j].dataSize, MEMORY_TAG_STRING);
+            vfree((*value)[j]);
           }
-          vfree((*value), arrayLen*sizeof(char*), MEMORY_TAG_JSON);
+          vfree((*value));
           (*count) = 0;
           return FALSE;
         }
