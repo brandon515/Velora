@@ -20,7 +20,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install dependencies
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang meson ninja-build libx11-dev libvulkan-dev glslc
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends $(tools/setup_dev.sh --list build)
+      - uses: ./.github/actions/vulkan-sdk
       - uses: github/codeql-action/init@v4
         with:
           languages: c-cpp
@@ -31,15 +32,14 @@ jobs:
               - src/libraries/assets/stb_image.h
               - src/libraries/assets/stb_image.c
               - subprojects
-      # -k 0 keeps compiling past failing files, so CodeQL still sees every
-      # source file that does compile.
+      # A file that does not compile is not analysed, so a failure fails the job.
       - name: Build
         env:
           CC: clang
           CXX: clang++
         run: |
           meson setup build
-          ninja -C build -k 0 || true
+          ninja -C build
       - uses: github/codeql-action/analyze@v4
         with:
           category: /language:c-cpp

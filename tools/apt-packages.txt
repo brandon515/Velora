@@ -5,6 +5,7 @@
 # Columns: apt package, how setup_dev.sh detects it (cmd:<program> on PATH or
 # file:<path>; anything already present counts, whatever installed it), group.
 #   build: needed to compile and test; CI installs these.
+#   smoke: needed to run tools/smoke_game.sh; CI installs these where it runs the game.
 #   dev:   local checks and tooling; CI installs its own where it needs them.
 #
 # The Vulkan SDK (1.4) is not here: Ubuntu 24.04 only packages 1.3, so it comes
@@ -19,5 +20,7 @@ pkg-config            cmd:pkg-config                               build
 mingw-w64-x86-64-dev  file:/usr/x86_64-w64-mingw32/include/windows.h  dev
 clang-format          cmd:clang-format                             dev
 clang-tidy            cmd:clang-tidy                               dev
+xvfb                  cmd:Xvfb                                     smoke
+mesa-vulkan-drivers   file:/usr/share/vulkan/icd.d/lvp_icd.json    smoke
 gh                    cmd:gh                                       dev
 python3               cmd:python3                                  dev

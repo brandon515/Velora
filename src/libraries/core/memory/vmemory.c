@@ -240,7 +240,7 @@ char* get_memory_usage_str(){
   if(buffer == NULL){
     return NULL;
   }
-  snprintf(buffer, capacity, "%s", "System memory use (tagged):\n");
+  (void)snprintf(buffer, capacity, "%s", "System memory use (tagged):\n");
   u64 offset = strlen(buffer);
   for(int i = 0; i < MEMORY_TAG_END_TAG; i++){
     char size_desc[4] = "Xib";

@@ -875,7 +875,7 @@ b8 start_import_str_thread(u64 objStride, u64 *objCount, void** out, const char 
       }
       if(darray_push(threadIds, &threadID) == NULL){
         // import_gltf only joins the threads in threadIds, and it frees what this one reads
-        thrd_join(threadID, NULL);
+        (void)thrd_join(threadID, NULL);
         return FALSE;
       }
       (*threadCount)++;
@@ -910,7 +910,7 @@ b8 start_import_thread(u64 objStride, u64 *objCount, void** out, const char *jso
       }
       if(darray_push(threadIds, &threadID) == NULL){
         // import_gltf only joins the threads in threadIds, and it frees what this one reads
-        thrd_join(threadID, NULL);
+        (void)thrd_join(threadID, NULL);
         return FALSE;
       }
       (*threadCount)++;

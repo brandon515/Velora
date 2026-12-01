@@ -1,0 +1,26 @@
+name: Vulkan SDK (Linux)
+description: >
+  Installs the LunarG SDK and points pkg-config at it. The renderer targets
+  Vulkan 1.4, but Ubuntu 24.04 only packages 1.3.
+runs:
+  using: composite
+  steps:
+    - name: Install Vulkan SDK
+      uses: jakoch/install-vulkan-sdk-action@v1
+      with:
+        vulkan_version: latest
+        cache: true
+    - name: Point pkg-config at the Vulkan SDK
+      shell: bash
+      run: |
+        # SDK >= 1.4.350 moved the loader (and its vulkan.pc) under
+        # lib/VulkanLoader/lib, so search rather than hardcode the path.
+        # LD_LIBRARY_PATH is already set correctly by the install action.
+        pc=$(find "$VULKAN_SDK" -name vulkan.pc -print -quit)
+        if [ -z "$pc" ]; then
+          echo "vulkan.pc not found under $VULKAN_SDK" >&2
+          find "$VULKAN_SDK" -maxdepth 4 -type d -name '*pkgconfig*' >&2
+          exit 1
+        fi
+        echo "Using $pc"
+        echo "PKG_CONFIG_PATH=$(dirname "$pc")" >> "$GITHUB_ENV"

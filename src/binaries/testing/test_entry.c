@@ -66,6 +66,11 @@ int main(int argc, char** argv) {
     }
   }
 
+  if(enter_test_directory() == FALSE) {
+    VERROR("Could not create a temporary directory for the tests");
+    return 1;
+  }
+
   b8 matched = FALSE;
   for(u64 i = 0; i < SUITE_COUNT; i++) {
     if(filter != NULL && strcmp(filter, suites[i].name) != 0) {
@@ -91,6 +96,7 @@ int main(int argc, char** argv) {
     VERROR("%llu unexpected failures in %llu checks", g_test_failures, g_test_checks);
   }
 
+  leave_test_directory();
   shutdown_logging();
   shutdown_memory();
   return g_test_failures == 0 ? 0 : 1;
