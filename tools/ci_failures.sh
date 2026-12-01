@@ -51,7 +51,7 @@ while IFS=$'\t' read -r link name; do
   if (( verbose )); then
     tail -n 60 <<<"$log"
   else
-    grep -E 'error:|FAILED|FAIL |Error:|##\[error\]|undefined reference' <<<"$log" \
+    grep -E 'error:|FAILED|FAIL[ :]|Error:|##\[error\]|undefined reference' <<<"$log" \
       | grep -v '^\s*$' | head -n 40 || tail -n 20 <<<"$log"
   fi
 done <<<"$failed"

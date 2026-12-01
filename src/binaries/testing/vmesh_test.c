@@ -62,9 +62,86 @@ static void test_allocation_failures(void) {
   check_every_allocation_failure(convert);
 }
 
+/*
+ * Issue #83: vmesh_from_gltf sizes its normal and texture coordinate arrays from
+ * POSITION's count but fills them from each accessor's own count.
+ */
+static void test_attribute_count_mismatch_rejected(void) {
+  f32 data[36] = {0};
+  u16 indices[3] = {0, 1, 2};
+  gltf_buffer buffers[2] = {
+    {.buffer = (u8*)data, .size = sizeof(data)},
+    {.buffer = (u8*)indices, .size = sizeof(indices)},
+  };
+  gltf_buffer_view views[2] = {{.size = sizeof(data)}, {.size = sizeof(indices), .bufferIndex = 1}};
+  gltf_accessor accessors[4] = {
+    {.componentType = GLTF_FLOAT, .type = "VEC3", .count = 3},
+    {.componentType = GLTF_FLOAT, .type = "VEC3", .count = 12},
+    {.componentType = GLTF_FLOAT, .type = "VEC2", .count = 18},
+    {.componentType = GLTF_U16, .type = "SCALAR", .count = 3, .bufferViewIndex = 1},
+  };
+  u64 tex_coords[1] = {2};
+  gltf_mesh_primitive primitives[2] = {
+    {.attributes = {.position = 0, .normal = 1}, .indicies = 3, .material = U64_MAX, .mode = GLTF_MODE_TRIANGLES},
+    {.attributes = {.position = 0, .normal = U64_MAX, .texCoords = tex_coords, .texCount = 1},
+     .indicies = 3, .material = U64_MAX, .mode = GLTF_MODE_TRIANGLES},
+  };
+  for(int i = 0; i < 2; i++) {
+    gltf_mesh mesh = {.primitives = &primitives[i], .primitiveCount = 1};
+    gltf_object gltf = {
+      .buffers = buffers, .bufferCount = 2,
+      .bufferViews = views, .bufferViewCount = 2,
+      .accessors = accessors, .accessorCount = 4,
+      .meshes = &mesh, .meshCount = 1,
+    };
+    vmesh out = {0};
+    b8 converted = vmesh_from_gltf(&gltf, 0, &out);
+    CHECK(converted == FALSE, "an attribute whose count differs from POSITION's is rejected");
+    if(converted == TRUE) {
+      free_vmesh(&out);
+    }
+  }
+}
+
+// Issue #84: a material without a base color texture has textureIndex U64_MAX.
+static void test_material_without_texture(void) {
+  gltf_image images[1] = {{.uriData = {.width = 1, .height = 1, .size = 4}}};
+  gltf_texture textures[1] = {{.source = 0}};
+  gltf_material materials[1] = {{.pbrMetallicRoughness = {.baseColorTexture = {.textureIndex = U64_MAX}}}};
+  gltf_object gltf = {
+    .images = images, .imageCount = 1,
+    .textures = textures, .textureCount = 1,
+    .materials = materials, .materialCount = 1,
+  };
+  vmaterial material = {0};
+  CHECK(vmaterial_from_gltf(&gltf, 0, &material) == FALSE, "a material with no base color texture is reported");
+  CHECK(material.baseColor.pixels == NULL && material.baseColor.size == 0, "the output is left alone");
+}
+
+// Issue #85: the material and the glTF object both free the image's pixels.
+static void test_material_outlives_gltf(void) {
+  const char* json =
+    "{\"asset\": {\"version\": \"2.0\"},"
+    " \"images\": [{\"uri\": \"vt_mesh_image.png\"}],"
+    " \"textures\": [{\"source\": 0}],"
+    " \"materials\": [{\"pbrMetallicRoughness\": {\"baseColorTexture\": {\"index\": 0}}}]}";
+  REQUIRE(write_test_png("vt_mesh_image.png", 2, 2, 64), "write image");
+  REQUIRE(write_test_text_file("vt_mesh_model.gltf", json), "write model");
+  gltf_object gltf = {0};
+  REQUIRE(import_gltf("vt_mesh_model.gltf", &gltf), "model imports");
+  vmaterial material = {0};
+  REQUIRE(vmaterial_from_gltf(&gltf, 0, &material), "material converts");
+  free_gltf(&gltf);
+  CHECK(((u8*)material.baseColor.pixels)[1] == 7, "the material's pixels survive free_gltf");
+  free_vmaterial(&material);
+}
+
 void vmesh_test(void) {
   RUN_TEST(test_triangle);
   RUN_TEST(test_no_normals);
   RUN_TEST(test_bad_accessors_rejected);
   RUN_TEST(test_allocation_failures);
+  RUN_TEST_KNOWN_BUG_WITH(test_attribute_count_mismatch_rejected, 83, KNOWN_BUG_SANITIZER_ONLY);
+  RUN_TEST_KNOWN_BUG_WITH(test_material_without_texture, 84, KNOWN_BUG_SANITIZER_ONLY);
+  RUN_TEST_KNOWN_BUG_WITH(test_material_outlives_gltf, 85, KNOWN_BUG_SANITIZER_ONLY);
 }

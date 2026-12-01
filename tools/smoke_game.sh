@@ -89,7 +89,8 @@ done
 [[ -n "$window" ]] || fail "no window after $step_timeout seconds"
 
 step "first frames" sleep 2
-grep -q 'Loading layer library libVkLayer_khronos_validation' "$log" || fail "the validation layer was not loaded"
+# The loader prints the library of each layer it put in the call chain.
+grep -qE 'Library: .*VkLayer_khronos_validation' "$log" || fail "the validation layer was not loaded"
 step "grow" "$x11" resize "$window" 1200 900
 step "shrink" "$x11" resize "$window" 320 240
 step "one pixel wide" "$x11" resize "$window" 1 240
