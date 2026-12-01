@@ -321,6 +321,8 @@ static void test_import_basic_model(void) {
   CHECK(gltf.nodes[1].scale.x == 1.0f && gltf.nodes[1].translation.x == 0.0f, "default scale and translation");
   CHECK(gltf.nodes[1].mesh == U64_MAX, "no mesh is U64_MAX");
   REQUIRE(gltf.bufferCount == 1 && gltf.buffers[0].size == 24, "buffer size");
+  // The loader copies the file byte for byte, so bytes are what to compare.
+  // NOLINTNEXTLINE(bugprone-suspicious-memory-comparison)
   CHECK(memcmp(gltf.buffers[0].buffer, k_positions, 24) == 0, "buffer contents loaded from the .bin");
   CHECK(gltf.bufferViewCount == 1 && gltf.bufferViews[0].type == GLTF_VERTEX_ARRAY, "buffer view target");
   REQUIRE(gltf.accessorCount == 1, "one accessor");
@@ -541,7 +543,7 @@ static void test_more_than_512_objects(void) {
   for(u64 i = 0; i < node_count; i++) {
     len += (u64)snprintf(json + len, cap - len, i == 0 ? "{}" : ",{}");
   }
-  snprintf(json + len, cap - len, "]}");
+  (void)snprintf(json + len, cap - len, "]}");
   b8 written = write_model(json, k_positions, sizeof(k_positions));
   vfree(json);
   REQUIRE(written, "write model files");
@@ -636,7 +638,7 @@ static void test_allocation_failures(void) {
   REQUIRE(write_test_png(PNG_PATH, 4, 4, 32), "write image");
   for(u64 i = 0; i < sizeof(k_oom_parts) / sizeof(k_oom_parts[0]); i++) {
     char json[1024];
-    snprintf(json, sizeof(json), "{\"asset\": {\"version\": \"2.0\"}, %s}", k_oom_parts[i]);
+    (void)snprintf(json, sizeof(json), "{\"asset\": {\"version\": \"2.0\"}, %s}", k_oom_parts[i]);
     REQUIRE(write_model(json, k_positions, sizeof(k_positions)), "write model files");
     u64 failures = g_test_failures;
     check_every_allocation_failure(import_only);
@@ -668,6 +670,23 @@ static void test_mixed_index_arrays(void) {
   ok = import_gltf(GLTF_PATH, &gltf);
   remove_model();
   CHECK(ok == FALSE, "a malformed joints array fails the import");
+}
+
+/*
+ * Issue #86: glTF requires TEXCOORD_n to start at 0 and be consecutive.
+ * import_gltf counts the ones present and then reads that many from index 0.
+ */
+static void test_texcoord_gap_rejected(void) {
+  const char* json =
+    "{\"asset\": {\"version\": \"2.0\"},"
+    " \"meshes\": [{\"primitives\": [{\"attributes\": {\"POSITION\": 0, \"TEXCOORD_1\": 1}}]}]}";
+  REQUIRE(write_model(json, k_positions, sizeof(k_positions)), "write model files");
+  gltf_object gltf = {0};
+  b8 imported = import_gltf(GLTF_PATH, &gltf);
+  CHECK(imported == FALSE, "TEXCOORD_1 without TEXCOORD_0 is rejected");
+  if(imported == TRUE) {
+    free_gltf(&gltf);
+  }
 }
 
 void vgltf_test(void) {
@@ -704,4 +723,5 @@ void vgltf_test(void) {
   RUN_TEST(test_more_than_512_objects);
   RUN_TEST(test_allocation_failures);
   RUN_TEST(test_mixed_index_arrays);
+  RUN_TEST_KNOWN_BUG(test_texcoord_gap_rejected, 86);
 }

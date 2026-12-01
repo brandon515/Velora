@@ -31,7 +31,7 @@ typedef struct _iterator{
  * @param stride  The size of each individual item
  * @return A newly allocated dynamic array on the heap, or NULL if it could not be allocated
  */
-VCORE_API darray* darray_new(u64 stride);
+VNODISCARD VCORE_API darray* darray_new(u64 stride);
 
 /*!
  * @brief Copies the data from the pointer given into the end of the dynamic array

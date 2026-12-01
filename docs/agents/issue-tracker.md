@@ -18,6 +18,8 @@ Infer the repo from `git remote -v`; `gh` does this automatically when run insid
 
 GitHub issues are the only place bugs are tracked. Don't keep bug lists or bug reports in files in the repo, and don't refer to bugs by anything other than their issue number (in code comments, write `Issue #42:`).
 
+**When.** File a bug you confirmed but didn't fix in this branch before its PR opens, or before the session ends if there is no PR, and list the issue numbers in the PR body. Check `tools/open_issues_for.sh <path>` first, so a known bug isn't filed twice.
+
 **One issue per failing test.** If a bug review turns up several problems, even in the same function, file one issue for each. If one fix needs several tests, file the issue for one test and list the others as related issues.
 
 Every bug issue body has these sections:

@@ -7,7 +7,7 @@
 
 static f64 wall_seconds(void) {
   struct timespec ts;
-  timespec_get(&ts, TIME_UTC);
+  (void)timespec_get(&ts, TIME_UTC);
   return (f64)ts.tv_sec + (f64)ts.tv_nsec / 1e9;
 }
 

@@ -14,7 +14,7 @@ typedef struct _int_map{
  * @param item_size The size of a single item in the map/dynamic array
  * @return Pointer to the new int_map allocated in this function, or NULL if it could not be allocated
  */
- VCORE_API int_map* map_new(u64 item_size);
+ VNODISCARD VCORE_API int_map* map_new(u64 item_size);
 
 /*!
  * @brief Places data from data pointer to the index

@@ -272,7 +272,7 @@ static void fail_on_another_thread(const memory_failure* failure) {
   failures_on_main++;
   thrd_t worker;
   if(thrd_create(&worker, fail_one_allocation, NULL) == thrd_success) {
-    thrd_join(worker, NULL);
+    (void)thrd_join(worker, NULL);
   }
 }
 
@@ -316,7 +316,7 @@ static void test_counters_balance_across_threads(void) {
   }
   REQUIRE(started == COUNTER_THREADS, "every thread starts");
   for(int i = 0; i < started; i++) {
-    thrd_join(threads[i], NULL);
+    (void)thrd_join(threads[i], NULL);
   }
   i64 total_drift = (i64)(get_memory_allocated() - total_before);
   if(total_drift != 0) {

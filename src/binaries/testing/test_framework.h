@@ -125,6 +125,16 @@ b8 write_test_file(const char* path, const void* data, u64 size);
 /* write_test_file for a zero-terminated string (the terminator is not written). */
 b8 write_test_text_file(const char* path, const char* text);
 
+/*
+ * Moves this process into a new, empty temporary directory, so test files can
+ * have fixed relative names without two running copies sharing them. Called by
+ * test_entry.c before the first suite. Returns FALSE if it could not.
+ */
+b8 enter_test_directory(void);
+
+/* Goes back to the starting directory and deletes the temporary one. */
+void leave_test_directory(void);
+
 /* Deletes a file made by write_test_file. Missing files are ignored. */
 void remove_test_file(const char* path);
 

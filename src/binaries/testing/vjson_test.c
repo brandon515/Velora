@@ -364,6 +364,19 @@ static void test_mixed_arrays_leave_value_null(void) {
   free_json_value(&root);
 }
 
+// Issue #87: process_json_float copies the number into a 1024 byte stack buffer.
+static void test_long_float(void) {
+  char text[2100] = "{\"n\": 1.5";
+  size_t length = strlen(text);
+  memset(text + length, '0', 2000);
+  memcpy(text + length + 2000, "}", 2);
+  json_value root;
+  REQUIRE(parse(text, &root), "a number 2003 characters long parses");
+  f64 value = 0;
+  CHECK(load_json_float(&root, "n", &value) && value == 1.5, "its value is right");
+  free_json_value(&root);
+}
+
 void vjson_test(void) {
   RUN_TEST(test_missing_file);
   RUN_TEST(test_scalars);
@@ -388,4 +401,5 @@ void vjson_test(void) {
   RUN_TEST(test_truncated_input_fails_cleanly);
   RUN_TEST(test_allocation_failures);
   RUN_TEST(test_mixed_arrays_leave_value_null);
+  RUN_TEST_KNOWN_BUG_WITH(test_long_float, 87, KNOWN_BUG_SANITIZER_ONLY);
 }

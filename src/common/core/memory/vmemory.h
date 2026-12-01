@@ -84,9 +84,9 @@ u64 vmemory_failures_injected(void);
 VCORE_API void initialize_memory();
 VCORE_API void shutdown_memory();
 
-VCORE_API void* vallocate(u64 size, memory_tag tag);
+VNODISCARD VCORE_API void* vallocate(u64 size, memory_tag tag);
 VCORE_API void  vfree(void* block);
-VCORE_API void* vreallocate(void *block, u64 new_size);
+VNODISCARD VCORE_API void* vreallocate(void *block, u64 new_size);
 VCORE_API void* vzero_memory(void* block, u64 size);
 VCORE_API void* vcopy_memory(void* dest, const void* src, u64 size);
 VCORE_API void* vset_memory(void* block, i32 value, u64 size);

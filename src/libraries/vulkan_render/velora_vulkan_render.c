@@ -543,10 +543,8 @@ b8 find_supported_format(vulkan_state* state, const VkFormat* candidates, u32 ca
   for(int i = 0; i < candidateCount; i++){
     VkFormatProperties props;
     vkGetPhysicalDeviceFormatProperties(state->physicalDevice, candidates[i], &props);
-    if(tiling == VK_IMAGE_TILING_LINEAR && (props.linearTilingFeatures & features) == features){
-      (*outFormat) = candidates[i];
-      return TRUE;
-    }else if(tiling == VK_IMAGE_TILING_OPTIMAL && (props.optimalTilingFeatures & features) == features){
+    if((tiling == VK_IMAGE_TILING_LINEAR && (props.linearTilingFeatures & features) == features) ||
+       (tiling == VK_IMAGE_TILING_OPTIMAL && (props.optimalTilingFeatures & features) == features)){
       (*outFormat) = candidates[i];
       return TRUE;
     }

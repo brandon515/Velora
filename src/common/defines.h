@@ -147,6 +147,10 @@ STATIC_ASSERT(sizeof(f64) == 8, "Expected f64 to be 8 bytes.");
 #define VIMPORT
 #endif
 
+// For functions whose result must not be dropped, such as an allocation.
+// Ignoring it is a warning, which -Werror makes a build failure.
+#define VNODISCARD __attribute__((warn_unused_result))
+
 // Engine specific defines
 #define VELORA_MAX_OBJECTS 256
 #define VELORA_MAX_MESHES 256

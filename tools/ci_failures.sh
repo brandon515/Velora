@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Prints the error lines of every failed CI job on a pull request.
+# Prints the error lines of every failed CI job on a pull request, and its
+# unresolved review comments (CodeQL posts its findings there and stays green).
 #
 #   tools/ci_failures.sh [pr]     (default: the current branch's PR)
 #
@@ -15,6 +16,21 @@ pr="${1:-}"
 repo=$(gh repo view --json nameWithOwner -q .nameWithOwner)
 failed=$(gh pr checks ${pr:+"$pr"} --json name,bucket,link \
   -q '.[] | select(.bucket == "fail") | "\(.link)\t\(.name)"' || true)
+
+number=$(gh pr view ${pr:+"$pr"} --json number -q .number)
+threads=$(gh api graphql --paginate -F owner="${repo%/*}" -F name="${repo#*/}" -F number="$number" -f query='
+  query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
+    repository(owner: $owner, name: $name) { pullRequest(number: $number) {
+      reviewThreads(first: 100, after: $endCursor) {
+        pageInfo { hasNextPage endCursor }
+        nodes { isResolved isOutdated path line comments(first: 1) { nodes { author { login } body } } }
+  } } } }' -q '.data.repository.pullRequest.reviewThreads.nodes[]
+    | select((.isResolved or .isOutdated) | not) | .comments.nodes[0] as $c
+    | "\(.path):\(.line) (\($c.author.login)) \($c.body | gsub("\\s+"; " ") | .[0:240])"')
+if [[ -n "$threads" ]]; then
+  echo "=== unresolved review comments"
+  echo "$threads"
+fi
 
 if [[ -z "$failed" ]]; then
   echo "no failed checks"
@@ -35,7 +51,7 @@ while IFS=$'\t' read -r link name; do
   if (( verbose )); then
     tail -n 60 <<<"$log"
   else
-    grep -E 'error:|FAILED|FAIL |Error:|##\[error\]|undefined reference' <<<"$log" \
+    grep -E 'error:|FAILED|FAIL[ :]|Error:|##\[error\]|undefined reference' <<<"$log" \
       | grep -v '^\s*$' | head -n 40 || tail -n 20 <<<"$log"
   fi
 done <<<"$failed"

@@ -4,11 +4,18 @@
 #include <string.h>
 
 #if VPLATFORM_LINUX
+#include <dirent.h>
 #include <signal.h>
+#include <stdlib.h>
 #include <sys/resource.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#else
+#include <direct.h>
+#include <errno.h>
+#include <process.h>
+#include <stdlib.h>
 #endif
 
 // Seconds a single test case may run before it is killed and counted as a failure.
@@ -83,8 +90,8 @@ static void run_forked(const char* name, void (*fn)(void), b8 check_leaks, FILE*
     run_in_process(fn, check_leaks);
     return;
   }
-  fflush(stdout);
-  fflush(stderr);
+  (void)fflush(stdout);
+  (void)fflush(stderr);
   pid_t pid = fork();
   if(pid < 0) {
     close(fds[0]);
@@ -112,8 +119,8 @@ static void run_forked(const char* name, void (*fn)(void), b8 check_leaks, FILE*
     ssize_t written = write(fds[1], counts, sizeof(counts));
     (void)written;
     close(fds[1]);
-    fflush(stdout);
-    fflush(stderr);
+    (void)fflush(stdout);
+    (void)fflush(stderr);
     _exit(0);
   }
 
@@ -141,16 +148,16 @@ static void run_forked(const char* name, void (*fn)(void), b8 check_leaks, FILE*
   g_test_failures++;
   char reason[256];
   if(WIFSIGNALED(status) && WTERMSIG(status) == SIGALRM) {
-    snprintf(reason, sizeof(reason), "timed out after %d seconds (infinite loop?)", TEST_CASE_TIMEOUT_SECONDS);
+    (void)snprintf(reason, sizeof(reason), "timed out after %d seconds (infinite loop?)", TEST_CASE_TIMEOUT_SECONDS);
   } else if(WIFSIGNALED(status)) {
-    snprintf(reason, sizeof(reason), "crashed with signal %d (%s)", WTERMSIG(status), strsignal(WTERMSIG(status)));
+    (void)snprintf(reason, sizeof(reason), "crashed with signal %d (%s)", WTERMSIG(status), strsignal(WTERMSIG(status)));
   } else {
-    snprintf(reason, sizeof(reason), "exited with status %d before finishing", WEXITSTATUS(status));
+    (void)snprintf(reason, sizeof(reason), "exited with status %d before finishing", WEXITSTATUS(status));
   }
   if(capture != NULL) {
     // Shown with the rest of the test's output, and only if it is shown.
-    fseek(capture, 0, SEEK_END);
-    fprintf(capture, "FAIL %s: %s\n", name, reason);
+    (void)fseek(capture, 0, SEEK_END);
+    (void)fprintf(capture, "FAIL %s: %s\n", name, reason);
   } else {
     VERROR("FAIL %s: %s", name, reason);
   }
@@ -164,8 +171,8 @@ static FILE* begin_capture(void) {
   if(!g_test_failures_only) {
     return NULL;
   }
-  fflush(stdout);
-  fflush(stderr);
+  (void)fflush(stdout);
+  (void)fflush(stderr);
   return tmpfile();
 }
 
@@ -176,13 +183,13 @@ static void end_capture(FILE* capture, b8 show) {
   if(show) {
     char buffer[4096];
     size_t n;
-    rewind(capture);
+    (void)fseek(capture, 0, SEEK_SET);
     while((n = fread(buffer, 1, sizeof(buffer), capture)) > 0) {
-      fwrite(buffer, 1, n, stdout);
+      (void)fwrite(buffer, 1, n, stdout);
     }
-    fflush(stdout);
+    (void)fflush(stdout);
   }
-  fclose(capture);
+  (void)fclose(capture);
 }
 #endif
 
@@ -293,6 +300,62 @@ void print_test_summary(void) {
   print_records(TEST_SKIP);
 }
 
+static char test_directory[1024];
+static char start_directory[4096];
+
+#if VPLATFORM_LINUX
+b8 enter_test_directory(void) {
+  const char* base = getenv("TMPDIR");
+  if(base == NULL || base[0] == '\0') {
+    base = "/tmp";
+  }
+  int length = snprintf(test_directory, sizeof(test_directory), "%s/velora_tests.XXXXXX", base);
+  if(length < 0 || (size_t)length >= sizeof(test_directory)) {
+    return FALSE;
+  }
+  return getcwd(start_directory, sizeof(start_directory)) != NULL && mkdtemp(test_directory) != NULL && chdir(test_directory) == 0;
+}
+
+void leave_test_directory(void) {
+  // A test that crashed leaves its files behind
+  DIR* directory = opendir(".");
+  if(directory != NULL) {
+    struct dirent* entry;
+    while((entry = readdir(directory)) != NULL) {
+      if(strcmp(entry->d_name, ".") != 0 && strcmp(entry->d_name, "..") != 0) {
+        unlink(entry->d_name);
+      }
+    }
+    closedir(directory);
+  }
+  if(chdir(start_directory) != 0 || rmdir(test_directory) != 0) {
+    VWARN("Could not delete the test directory %s", test_directory);
+  }
+}
+#else
+b8 enter_test_directory(void) {
+  const char* base = getenv("TEMP");
+  if(base == NULL || base[0] == '\0') {
+    return FALSE;
+  }
+  int length = snprintf(test_directory, sizeof(test_directory), "%s\\velora_tests.%d", base, _getpid());
+  if(length < 0 || (size_t)length >= sizeof(test_directory)) {
+    return FALSE;
+  }
+  // A directory that already exists was left by a dead process with the same id
+  if(_mkdir(test_directory) != 0 && errno != EEXIST) {
+    return FALSE;
+  }
+  return _getcwd(start_directory, sizeof(start_directory)) != NULL && _chdir(test_directory) == 0;
+}
+
+void leave_test_directory(void) {
+  if(_chdir(start_directory) != 0 || _rmdir(test_directory) != 0) {
+    VWARN("Could not delete the test directory %s", test_directory);
+  }
+}
+#endif
+
 b8 write_test_file(const char* path, const void* data, u64 size) {
   FILE* file = fopen(path, "wb");
   if(file == NULL) {
@@ -300,7 +363,7 @@ b8 write_test_file(const char* path, const void* data, u64 size) {
     return FALSE;
   }
   u64 written = size == 0 ? 0 : fwrite(data, 1, size, file);
-  fclose(file);
+  (void)fclose(file);
   return written == size;
 }
 
@@ -309,7 +372,7 @@ b8 write_test_text_file(const char* path, const char* text) {
 }
 
 void remove_test_file(const char* path) {
-  remove(path);
+  (void)remove(path);
 }
 
 static void put_be32(u8* out, u32 value) {
