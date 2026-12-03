@@ -46,7 +46,7 @@
 #else //If assertions are off than just define the macros as doing nothing
 
 #define VASSERT(expr)
-#define VASSERT_MSG(expr)
+#define VASSERT_MSG(expr, msg)
 #define VASSERT_DEBUG(expr)
 
 #endif
