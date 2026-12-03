@@ -88,9 +88,18 @@ for ((i = 0; i < step_timeout * 10; i++)); do
 done
 [[ -n "$window" ]] || fail "no window after $step_timeout seconds"
 
+# The loader prints the library of each layer it put in the call chain, but
+# only once vkCreateInstance has loaded the driver. The window opens before
+# that, and loading lavapipe (and LLVM with it) can take seconds on a cold CI
+# runner, so wait for the line instead of checking after a fixed delay.
+layer_loaded='Library: .*VkLayer_khronos_validation'
+for ((i = 0; i < step_timeout * 10; i++)); do
+  grep -qE "$layer_loaded" "$log" && break
+  alive || { wait "$game_pid"; fail "the game exited with status $? while starting Vulkan"; }
+  sleep 0.1
+done
+grep -qE "$layer_loaded" "$log" || fail "the validation layer was not loaded within $step_timeout seconds"
 step "first frames" sleep 2
-# The loader prints the library of each layer it put in the call chain.
-grep -qE 'Library: .*VkLayer_khronos_validation' "$log" || fail "the validation layer was not loaded"
 step "grow" "$x11" resize "$window" 1200 900
 step "shrink" "$x11" resize "$window" 320 240
 step "one pixel wide" "$x11" resize "$window" 1 240
