@@ -93,7 +93,7 @@ b8 vstrtoint(const char *str, i64 *out_int){
   }
   u64 place = 1;
   for(int i = index; i >= 0; i--){
-    if(str[index] >= '0' && str[index] <= '9'){
+    if(str[i] >= '0' && str[i] <= '9'){
       (*out_int) += (str[i] - '0')*place;
     }
   }
